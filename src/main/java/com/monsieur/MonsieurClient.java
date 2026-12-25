@@ -1,6 +1,8 @@
-package com.monsieur.client;
+package com.monsieur;
 
 import com.monsieur.MonsieurMod;
+import com.monsieur.client.MonsieurModel;
+import com.monsieur.client.MonsieurRenderer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
