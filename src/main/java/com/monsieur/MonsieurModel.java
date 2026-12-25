@@ -1,4 +1,4 @@
-package com.monsieur.client;
+package com.monsieur;
 
 import com.monsieur.entity.MonsieurEntity;
 import net.minecraft.client.model.HumanoidModel;
