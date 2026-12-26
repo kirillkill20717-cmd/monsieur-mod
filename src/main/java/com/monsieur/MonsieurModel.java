@@ -51,6 +51,15 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
     public void setupAnim(MonsieurEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
         super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
 
+        // Возвращаем высоты частей тела, которые сбросил super.setupAnim()
+        this.head.y = -13.0F;
+        this.hat.y = -13.0F;
+        this.body.y = -13.0F;
+        this.rightArm.y = -11.0F;
+        this.leftArm.y = -11.0F;
+        this.rightLeg.y = 5.0F;
+        this.leftLeg.y = 5.0F;
+
         if (entity.getStage() == 0) {
             this.rightArm.xRot = 0.45F;
             this.rightArm.yRot = -0.35F;
