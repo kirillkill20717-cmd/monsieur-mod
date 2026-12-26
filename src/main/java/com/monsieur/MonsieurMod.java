@@ -16,12 +16,13 @@ public class MonsieurMod implements ModInitializer {
             BuiltInRegistries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "monsieur"),
             EntityType.Builder.of(MonsieurEntity::new, MobCategory.MONSTER)
-                    .sized(0.65f, 2.85f)
+                    .sized(0.65f, 2.38f)
                     .build()
     );
 
     @Override
     public void onInitialize() {
         FabricDefaultAttributeRegistry.register(MONSIEUR, MonsieurEntity.createMonsieurAttributes());
+        VillagerGossipHandler.register();
     }
 }
