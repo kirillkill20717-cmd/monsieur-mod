@@ -1,24 +1,8 @@
-{
-	"schemaVersion": 1,
-	"id": "monsieur",
-	"version": "${version}",
-	"name": "Monsieur",
-	"description": "Horror gentleman entity mod.",
-	"authors": ["You"],
-	"license": "MIT",
-	"environment": "*",
-	"entrypoints": {
-		"main": [
-			"com.monsieur.MonsieurMod"
-		],
-		"client": [
-			"com.monsieur.MonsieurClient"
-		]
-	},
-	"depends": {
-		"fabricloader": ">=0.16.0",
-		"minecraft": "~1.21.1",
-		"java": ">=21",
-		"fabric-api": "*"
-	}
-}
+  "entrypoints": {
+    "main": [
+      "com.monsieur.MonsieurMod"
+    ],
+    "client": [
+      "com.monsieur.MonsieurClient"
+    ]
+  },
