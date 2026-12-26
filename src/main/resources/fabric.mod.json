@@ -1,3 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "monsieur",
+  "version": "1.0.0",
+  "name": "Monsieur Mod",
+  "description": "Horror mod adding Monsieur.",
+  "authors": [
+    "Author"
+  ],
+  "environment": "*",
   "entrypoints": {
     "main": [
       "com.monsieur.MonsieurMod"
@@ -6,3 +16,10 @@
       "com.monsieur.MonsieurClient"
     ]
   },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
