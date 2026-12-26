@@ -24,5 +24,6 @@ public class MonsieurMod implements ModInitializer {
     public void onInitialize() {
         FabricDefaultAttributeRegistry.register(MONSIEUR, MonsieurEntity.createMonsieurAttributes());
         VillagerGossipHandler.register();
+        MonsieurSpawner.register();
     }
 }
