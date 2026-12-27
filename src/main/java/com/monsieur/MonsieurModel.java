@@ -34,26 +34,28 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
                 CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(0.5F)),
                 PartPose.offset(0.0F, -6.0F, 0.0F));
 
-        // Согнутая 3D-маска поверх лица
+        // Согнутая 3D-маска поверх лица (края плавно уходят назад к щекам)
         PartDefinition mask = head.addOrReplaceChild("mask",
                 CubeListBuilder.create(),
                 PartPose.offset(0.0F, 0.0F, 0.0F));
 
+        // Левая сторона (с точки зрения игрока): чёрная полоса у края (< половины) и белая переносица
         mask.addOrReplaceChild("mask_right",
-                CubeListBuilder.create().texOffs(0, 64).addBox(-4.5F, -8.2F, -1.0F, 5.0F, 8.4F, 1.0F),
-                PartPose.offsetAndRotation(0.0F, 0.0F, -4.75F, 0.0F, -0.22F, 0.0F));
-
-        mask.addOrReplaceChild("mask_left",
-                CubeListBuilder.create().texOffs(16, 64).addBox(-0.5F, -8.2F, -1.0F, 5.0F, 8.4F, 1.0F),
+                CubeListBuilder.create().texOffs(16, 64).addBox(-4.5F, -8.2F, -1.0F, 5.0F, 8.4F, 1.0F),
                 PartPose.offsetAndRotation(0.0F, 0.0F, -4.75F, 0.0F, 0.22F, 0.0F));
 
-        // Узкие светящиеся зрачки глубоко за прорезями маски
+        // Правая сторона (с точки зрения игрока): полностью белая половина с красным глазом и кровавой слезой
+        mask.addOrReplaceChild("mask_left",
+                CubeListBuilder.create().texOffs(0, 64).addBox(-0.5F, -8.2F, -1.0F, 5.0F, 8.4F, 1.0F),
+                PartPose.offsetAndRotation(0.0F, 0.0F, -4.75F, 0.0F, -0.22F, 0.0F));
+
+        // Светящиеся зрачки глубоко за прорезями маски (чуть крупнее, но всё ещё узкие)
         head.addOrReplaceChild("right_pupil",
-                CubeListBuilder.create().texOffs(32, 64).addBox(-0.22F, -0.42F, -0.2F, 0.45F, 0.85F, 0.4F),
+                CubeListBuilder.create().texOffs(32, 64).addBox(-0.32F, -0.52F, -0.2F, 0.65F, 1.05F, 0.4F),
                 PartPose.offset(-2.15F, -3.75F, -4.25F));
 
         head.addOrReplaceChild("left_pupil",
-                CubeListBuilder.create().texOffs(36, 64).addBox(-0.22F, -0.42F, -0.2F, 0.45F, 0.85F, 0.4F),
+                CubeListBuilder.create().texOffs(36, 64).addBox(-0.32F, -0.52F, -0.2F, 0.65F, 1.05F, 0.4F),
                 PartPose.offset(2.15F, -3.75F, -4.25F));
 
         // Тело
@@ -114,8 +116,8 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
             this.leftArm.zRot = 0.10F;
         }
 
-        float lookX = Mth.clamp(netHeadYaw / 75.0F, -0.35F, 0.35F);
-        float lookY = Mth.clamp(headPitch / 75.0F, -0.18F, 0.28F);
+        float lookX = Mth.clamp(netHeadYaw / 75.0F, -0.32F, 0.32F);
+        float lookY = Mth.clamp(headPitch / 75.0F, -0.16F, 0.25F);
 
         this.rightPupil.x = -2.15F + lookX;
         this.rightPupil.y = -3.75F + lookY;

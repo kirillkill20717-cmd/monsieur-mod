@@ -24,7 +24,6 @@ public class MonsieurMirrorScreen extends Screen {
     private static final ResourceLocation PORTRAIT_THEATRE =
             ResourceLocation.fromNamespaceAndPath(MonsieurMod.MOD_ID, "textures/gui/portrait_theatre.png");
 
-    // Флаг первой встречи: пока игрок не встретил Мсье в мире, в зеркале только тьма и два светящихся глаза
     private static boolean hasMetMonsieur = false;
     private static final LinkedList<String> HEARD_GOSSIPS = new LinkedList<>();
 
@@ -127,9 +126,7 @@ public class MonsieurMirrorScreen extends Screen {
         int leftX = (this.width - panelW) / 2;
         int topY = (this.height - panelH) / 2;
 
-        // ==========================================================
         // 1. ЛЕВАЯ ЧАСТЬ: ТЁМНОЕ ЗЕРКАЛО
-        // ==========================================================
         int mirrorW = (int) (panelW * 0.37F);
         g.fill(leftX, topY, leftX + mirrorW, topY + panelH, 0xF50B0B0E);
         g.renderOutline(leftX, topY, mirrorW, panelH, 0xFF4A4A54);
@@ -141,23 +138,23 @@ public class MonsieurMirrorScreen extends Screen {
         int glassY2 = topY + panelH - 36;
 
         if (!hasMetMonsieur) {
-            // ДО ВСТРЕЧИ: только глубокая темнота и два узких светящихся глаза (без головы и без маски!)
+            // ДО ВСТРЕЧИ: только глубокая темнота и два узких светящихся глаза (чуть крупнее и выразительнее)
             g.fillGradient(glassX1, glassY1, glassX2, glassY2, 0xFF07070A, 0xFF030305);
 
             int cx = (glassX1 + glassX2) / 2;
             int cy = (glassY1 + glassY2) / 2 - 14;
 
             // Левый светящийся белый зрачок (мягкий ореол + яркий центр)
-            g.fill(cx - 11, cy - 3, cx - 7, cy + 3, 0x28FFFFFF);
-            g.fill(cx - 10, cy - 2, cx - 8, cy + 2, 0xFFFFFFFF);
+            g.fill(cx - 14, cy - 4, cx - 8, cy + 4, 0x22FFFFFF);
+            g.fill(cx - 13, cy - 3, cx - 9, cy + 3, 0xFFFFFFFF);
 
             // Правый светящийся алый зрачок (мягкий ореол + яркий центр)
-            g.fill(cx + 7, cy - 3, cx + 11, cy + 3, 0x33D91E26);
-            g.fill(cx + 8, cy - 2, cx + 10, cy + 2, 0xFFE62028);
+            g.fill(cx + 8, cy - 4, cx + 14, cy + 4, 0x2DD91E26);
+            g.fill(cx + 9, cy - 3, cx + 13, cy + 3, 0xFFE62028);
 
             g.drawCenteredString(this.font, "§8???", leftX + mirrorW / 2, glassY2 + 7, 0xFF555560);
         } else {
-            // ПОСЛЕ ВСТРЕЧИ: полное отражение Monsieur в полный рост (как было раньше)
+            // ПОСЛЕ ВСТРЕЧИ: полное отражение Monsieur в полный рост
             g.fillGradient(glassX1, glassY1, glassX2, glassY2, 0xFF1D1F26, 0xFF0D0E12);
 
             g.fill(glassX1 + 6, glassY1 + 8, glassX1 + 20, glassY1 + 9, 0x22FFFFFF);
@@ -230,9 +227,7 @@ public class MonsieurMirrorScreen extends Screen {
             g.fill(barX1, barY, barX1 + fillW, barY + 4, barColor);
         }
 
-        // ==========================================================
         // 2. ПРАВАЯ ЧАСТЬ: ТЁМНЫЙ ХОРРОР-АРХИВ
-        // ==========================================================
         int rightPanelX = leftX + mirrorW + 2;
         int rightPanelW = panelW - mirrorW - 2;
         g.fill(rightPanelX, topY, rightPanelX + rightPanelW, topY + panelH, 0xF5131014);
