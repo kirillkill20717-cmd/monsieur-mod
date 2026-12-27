@@ -48,7 +48,7 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
                 CubeListBuilder.create().texOffs(0, 64).addBox(0.0F, -8.0F, 0.0F, 4.0F, 8.0F, 1.0F, new CubeDeformation(0.05F)),
                 PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.0F, -0.25F, 0.0F));
 
-        // Маленькие узкие зрачки за маской — опущены ниже (y = -3.75F), чтобы смотрели прямо в глаза, а не вверх!
+        // Маленькие узкие зрачки за маской
         head.addOrReplaceChild("right_pupil",
                 CubeListBuilder.create().texOffs(32, 64).addBox(-0.225F, -0.425F, -0.25F, 0.45F, 0.85F, 0.5F),
                 PartPose.offset(-2.5F, -3.75F, -4.25F));
@@ -105,48 +105,95 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
         return LayerDefinition.create(meshdefinition, 64, 128);
     }
 
+    // Вспомогательная функция для супер-плавного перехода (Ease-In-Out)
+    private static float smoothProgress(float ticks, float startTick, float endTick) {
+        float t = Mth.clamp((ticks - startTick) / (endTick - startTick), 0.0F, 1.0F);
+        return t * t * (3.0F - 2.0F * t);
+    }
+
     @Override
     public void setupAnim(MonsieurEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
         super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
 
-        this.head.y = -6.0F;
-        this.hat.y = -6.0F;
-
-        this.body.y = -6.0F;
-        this.body.yScale = 1.25F;
-
-        this.rightArm.y = -3.0F;
-        this.rightArm.yScale = 1.25F;
-
-        this.leftArm.y = -3.0F;
-        this.leftArm.yScale = 1.25F;
-
+        // Базовые масштабы и высоты
         this.rightLeg.y = 9.0F;
         this.rightLeg.yScale = 1.25F;
-
         this.leftLeg.y = 9.0F;
         this.leftLeg.yScale = 1.25F;
 
-        // Зрачки отслеживают ТОЛЬКО реальный поворот головы на цель (без случайного «закатывания» туда-сюда!)
-        // Причём вверх двигаются совсем чуть-чуть (-0.08F), чтобы никогда не уходили под верхний край маски
+        // Зрачки всегда следят за игроком
         float lookX = Mth.clamp(netHeadYaw / 45.0F, -1.0F, 1.0F) * 0.25F;
         float lookY = Mth.clamp(headPitch / 45.0F, -0.5F, 1.0F) * 0.16F;
 
         this.rightPupil.x = -2.5F + lookX;
         this.rightPupil.y = -3.75F + lookY;
-
         this.leftPupil.x = 1.75F + lookX;
         this.leftPupil.y = -3.75F + lookY;
 
-        // Расслабленные руки за спиной на стадии 0
-        if (entity.getStage() == 0) {
-            this.rightArm.xRot = 0.35F;
-            this.rightArm.yRot = 0.22F;
-            this.rightArm.zRot = -0.10F;
+        // --- ТЕСТОВАЯ АНИМАЦИЯ (+ХАРИЗМА) ---
+        // Фаза 1 (0..30 тиков): стоит с руками за спиной, голова чуть наклонена на игрока
+        // Фаза 2 (30..75 тиков): медленно выводит руки из-за спины и скрещивает на груди
+        // Фаза 3 (65..95 тиков): вытягивается вверх и гордо приподнимает подбородок
+        float armsOutProgress = smoothProgress(ageInTicks, 30.0F, 52.0F);   // Выпрямление рук из-за спины
+        float armsCrossProgress = smoothProgress(ageInTicks, 50.0F, 80.0F); // Скрещивание на груди
+        float tallPrideProgress = smoothProgress(ageInTicks, 65.0F, 95.0F); // Вытягивание + подъём головы
 
-            this.leftArm.xRot = 0.35F;
-            this.leftArm.yRot = -0.22F;
-            this.leftArm.zRot = 0.10F;
-        }
+        // 1. Вытягивание тела (рост + осанка)
+        float stretch = 0.06F * tallPrideProgress; // +6% к высоте торса
+        float liftY = 0.9F * tallPrideProgress;    // Смещение вверх, чтобы ноги не ушли под землю
+
+        this.body.y = -6.0F - liftY;
+        this.body.yScale = 1.25F + stretch;
+        this.body.xRot = -0.05F * tallPrideProgress; // Лёгкий гордый прогиб спины назад
+
+        this.head.y = -6.0F - liftY;
+        this.hat.y = -6.0F - liftY;
+
+        // 2. Голова: сначала любопытный наклон набок к игроку, потом гордо приподнимает подбородок
+        float initialHeadTilt = 0.16F * (1.0F - 0.5F * tallPrideProgress); // Сначала наклон сильнее, потом выравнивается наполовину
+        float chinUp = -0.14F * tallPrideProgress; // Отрицательный xRot поднимает лицо/подбородок вверх!
+
+        this.head.zRot += initialHeadTilt;
+        this.head.xRot += chinUp;
+        this.hat.copyFrom(this.head);
+
+        // 3. Движение рук (только когда не бежит/не машет ими при ходьбе)
+        this.rightArm.y = -3.0F - liftY;
+        this.rightArm.yScale = 1.25F + stretch;
+        this.leftArm.y = -3.0F - liftY;
+        this.leftArm.yScale = 1.25F + stretch;
+
+        // Поза А: руки за спиной
+        float rX = 0.35F, rY = 0.22F, rZ = -0.10F;
+        float lX = 0.35F, lY = -0.22F, lZ = 0.10F;
+
+        // Переход в Позу Б: руки выпрямляются по швам с лёгким разворотом плеч
+        rX = Mth.lerp(armsOutProgress, rX, -0.05F);
+        rY = Mth.lerp(armsOutProgress, rY, 0.0F);
+        rZ = Mth.lerp(armsOutProgress, rZ, 0.08F);
+
+        lX = Mth.lerp(armsOutProgress, lX, -0.05F);
+        lY = Mth.lerp(armsOutProgress, lY, 0.0F);
+        lZ = Mth.lerp(armsOutProgress, lZ, -0.08F);
+
+        // Переход в Позу В: руки скрещиваются на груди (одна чуть выше другой, чтобы не мерцали текстуры)
+        rX = Mth.lerp(armsCrossProgress, rX, -0.82F);
+        rY = Mth.lerp(armsCrossProgress, rY, -0.48F);
+        rZ = Mth.lerp(armsCrossProgress, rZ, -0.38F);
+
+        lX = Mth.lerp(armsCrossProgress, lX, -0.72F);
+        lY = Mth.lerp(armsCrossProgress, lY, 0.48F);
+        lZ = Mth.lerp(armsCrossProgress, lZ, 0.38F);
+
+        // Лёгкое живое «дыхание» после завершения анимации
+        float breath = Mth.sin(ageInTicks * 0.08F) * 0.025F * tallPrideProgress;
+
+        this.rightArm.xRot = rX + breath;
+        this.rightArm.yRot = rY;
+        this.rightArm.zRot = rZ + breath;
+
+        this.leftArm.xRot = lX + breath;
+        this.leftArm.yRot = lY;
+        this.leftArm.zRot = lZ - breath;
     }
 }
