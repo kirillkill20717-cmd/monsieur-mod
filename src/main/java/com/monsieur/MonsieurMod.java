@@ -2,6 +2,7 @@ package com.monsieur;
 
 import com.monsieur.entity.MonsieurEntity;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,5 +26,9 @@ public class MonsieurMod implements ModInitializer {
         FabricDefaultAttributeRegistry.register(MONSIEUR, MonsieurEntity.createMonsieurAttributes());
         VillagerGossipHandler.register();
         MonsieurSpawner.register();
+
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            MonsieurCommand.register(dispatcher);
+        });
     }
 }

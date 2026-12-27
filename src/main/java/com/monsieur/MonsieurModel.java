@@ -19,8 +19,16 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
     private final ModelPart leftPupil;
     private final ModelPart rightPupil;
 
-    private static final Map<Integer, Float> stareProgressMap = new HashMap<>();
+    // Храним прогресс взгляда (в тиках, 3 минуты = 3600 тиков) и результат редкого шанса для каждого Месье
+    private static final Map<Integer, Float> stareTicksMap = new HashMap<>();
     private static final Map<Integer, Float> lastTickMap = new HashMap<>();
+    private static final Map<Integer, Boolean> charismaRolledMap = new HashMap<>();
+    private static final Map<Integer, Boolean> charismaAllowedMap = new HashMap<>();
+
+    // 3 минуты = 180 секунд = 3600 тиков
+    private static final float REQUIRED_STARE_TICKS = 3600.0F;
+    // Редкий шанс (20% после 3 минут пристального взгляда на 8-9 стадии в настроении "Слегка обижен")
+    private static final float CHARISMA_POSE_CHANCE = 0.20F;
 
     public MonsieurModel(ModelPart root) {
         super(root);
@@ -135,7 +143,14 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
         this.leftLeg.y = 9.0F;
         this.leftLeg.yScale = 1.25F;
 
-        float lookX = Mth.clamp(netHeadYaw / 45.0F, -1.0F, 1.0F) * 0.25F;
+        // Зрачки следят за игроком (на 8-9 стадии при обиде чуть сужаются/дрожат)
+        int stage = entity.getStage();
+        int mood = entity.getMood();
+
+        float twitch = (stage >= 8 && mood == MonsieurEntity.MOOD_UNPREDICTABLE)
+                ? Mth.sin(ageInTicks * 1.7F) * 0.04F : 0.0F;
+
+        float lookX = Mth.clamp(netHeadYaw / 45.0F, -1.0F, 1.0F) * 0.25F + twitch;
         float lookY = Mth.clamp(headPitch / 45.0F, -0.5F, 1.0F) * 0.16F;
 
         this.rightPupil.x = -2.5F + lookX;
@@ -143,22 +158,43 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
         this.leftPupil.x = 1.75F + lookX;
         this.leftPupil.y = -3.75F + lookY;
 
+        // --- УСЛОВИЕ ПАСХАЛКИ (+ХАРИЗМА) ---
+        // Только на 8-й или 9-й стадии + настроение "Слегка обижен" (MOOD_SLIGHTLY_OFFENDED)
+        // + смотреть на него непрерывно 3 минуты (3600 тиков) + редкий шанс!
         int id = entity.getId();
         float lastTick = lastTickMap.getOrDefault(id, ageInTicks);
         float dt = Mth.clamp(ageInTicks - lastTick, 0.0F, 5.0F);
         lastTickMap.put(id, ageInTicks);
 
-        float stareTicks = stareProgressMap.getOrDefault(id, 0.0F);
-        if (isPlayerStaringAt(entity)) {
-            stareTicks = Math.min(stareTicks + dt, 100.0F);
-        } else {
-            stareTicks = Math.max(stareTicks - dt * 1.5F, 0.0F);
-        }
-        stareProgressMap.put(id, stareTicks);
+        boolean eligibleState = (stage == 8 || stage == 9) && (mood == MonsieurEntity.MOOD_SLIGHTLY_OFFENDED);
+        float stareTicks = stareTicksMap.getOrDefault(id, 0.0F);
 
-        float armsOut = smoothStep(35.0F, 55.0F, stareTicks);
-        float armsCross = smoothStep(55.0F, 80.0F, stareTicks);
-        float prideStretch = smoothStep(75.0F, 95.0F, stareTicks);
+        if (eligibleState && isPlayerStaringAt(entity)) {
+            stareTicks = Math.min(stareTicks + dt, REQUIRED_STARE_TICKS + 65.0F);
+
+            // Как только игрок просмотрел полные 3 минуты (3600 тиков), один раз бросаем кубик на редкий шанс
+            if (stareTicks >= REQUIRED_STARE_TICKS && !charismaRolledMap.getOrDefault(id, false)) {
+                charismaRolledMap.put(id, true);
+                boolean lucky = entity.getRandom().nextFloat() < CHARISMA_POSE_CHANCE;
+                charismaAllowedMap.put(id, lucky);
+            }
+        } else {
+            // Если отвёл взгляд или стадия/настроение сменились — плавно возвращаем позу и сбрасываем таймер
+            stareTicks = Math.max(stareTicks - dt * 6.0F, 0.0F);
+            if (stareTicks == 0.0F) {
+                charismaRolledMap.put(id, false);
+                charismaAllowedMap.put(id, false);
+            }
+        }
+        stareTicksMap.put(id, stareTicks);
+
+        // Прогресс самой анимации после прохождения 3-минутного рубежа и выпадения шанса (0..65 тиков = ~3.2 сек)
+        boolean playCharisma = charismaAllowedMap.getOrDefault(id, false);
+        float animTicks = playCharisma ? Math.max(0.0F, stareTicks - REQUIRED_STARE_TICKS) : 0.0F;
+
+        float armsOut = smoothStep(0.0F, 20.0F, animTicks);
+        float armsCross = smoothStep(20.0F, 45.0F, animTicks);
+        float prideStretch = smoothStep(40.0F, 60.0F, animTicks);
 
         float stretch = 0.07F * prideStretch;
         float liftY = 1.05F * prideStretch;
@@ -169,48 +205,62 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
 
         this.head.y = -6.0F - liftY;
 
-        float tiltAmount = smoothStep(5.0F, 25.0F, stareTicks) * (1.0F - 0.5F * prideStretch);
-        this.head.zRot = 0.14F * tiltAmount;
+        // Лёгкий характерный наклон головы в зависимости от стадии и настроения
+        float baseStageTilt = switch (stage) {
+            case 2, 3 -> 0.08F;   // Наблюдатель / Любопытство: лёгкий интерес
+            case 6, 7 -> 0.11F;   // Симпатия / Влюблённость: мягкий наклон
+            case 8, 9 -> (mood == MonsieurEntity.MOOD_SLIGHTLY_OFFENDED) ? -0.10F : 0.13F; // При обиде отворачивает голову чуть в другую сторону
+            default -> 0.0F;
+        };
+
+        this.head.zRot = Mth.lerp(prideStretch, baseStageTilt, 0.07F);
         this.head.xRot -= 0.15F * prideStretch;
         this.hat.copyFrom(this.head);
 
-        // Опускаем плечи чуть ниже при скрещивании рук (+3.5F по Y для правой, +1.5F для левой),
-        // чтобы руки легли строго горизонтально ("_") одна поверх другой в районе груди/живота!
+        // Позиция и масштаб рук
         float rightShoulderDrop = 3.5F * armsCross;
         float leftShoulderDrop = 1.5F * armsCross;
 
         this.rightArm.y = -3.0F - liftY + rightShoulderDrop;
-        this.rightArm.z = Mth.lerp(armsCross, 0.0F, -2.2F); // Чуть выводим вперёд перед пиджаком, чтобы не утопали в груди
+        this.rightArm.z = Mth.lerp(armsCross, 0.0F, -2.2F);
         this.rightArm.yScale = 1.25F + stretch;
 
         this.leftArm.y = -3.0F - liftY + leftShoulderDrop;
-        this.leftArm.z = Mth.lerp(armsCross, 0.0F, -2.6F);  // Левая чуть впереди правой, чтобы легла сверху без наложения
+        this.leftArm.z = Mth.lerp(armsCross, 0.0F, -2.6F);
         this.leftArm.yScale = 1.25F + stretch;
 
-        // Поза 1: руки расслабленно за спиной
-        float rX = 0.35F, rY = 0.22F, rZ = -0.10F;
-        float lX = 0.35F, lY = -0.22F, lZ = 0.10F;
+        // Базовая стойка по стадиям (если пасхалка ещё не сработала)
+        // На ранних стадиях (1-5) — строгие руки за спиной; на 6+ — чуть более расслабленные вдоль тела
+        float baseRX = (stage <= 5) ? 0.35F : 0.12F;
+        float baseRY = (stage <= 5) ? 0.22F : 0.08F;
+        float baseRZ = (stage <= 5) ? -0.10F : -0.05F;
 
-        // Поза 2: руки выходят из-за спины и выпрямляются вдоль тела
-        rX = Mth.lerp(armsOut, rX, -0.05F);
-        rY = Mth.lerp(armsOut, rY, 0.0F);
-        rZ = Mth.lerp(armsOut, rZ, 0.05F);
+        float baseLX = (stage <= 5) ? 0.35F : 0.12F;
+        float baseLY = (stage <= 5) ? -0.22F : -0.08F;
+        float baseLZ = (stage <= 5) ? 0.10F : 0.05F;
 
-        lX = Mth.lerp(armsOut, lX, -0.05F);
-        lY = Mth.lerp(armsOut, lY, 0.0F);
-        lZ = Mth.lerp(armsOut, lZ, -0.05F);
+        // Если идущий моб шагает (limbSwingAmount > 0.05) и не в позе харизмы — оставляем шаги из super.setupAnim
+        if (limbSwingAmount > 0.05F && animTicks == 0.0F) {
+            return;
+        }
 
-        // Поза 3: строгие горизонтальные линии "_" одна над другой!
-        // Секрет: в Minecraft оси вращаются в порядке Z -> Y -> X!
-        // Поэтому сначала кладём руку на 90° (1.57F) вбок по Z (отрицательный zRot для правой, положительный для левой — уводят кулаки ВНУТРЬ к центру),
-        // а yRot и xRot оставляем почти на 0, чтобы руки не задирались вверх к лицу!
+        // Фаза 1 -> Фаза 2: выпрямление рук
+        float rX = Mth.lerp(armsOut, baseRX, -0.05F);
+        float rY = Mth.lerp(armsOut, baseRY, 0.0F);
+        float rZ = Mth.lerp(armsOut, baseRZ, 0.05F);
+
+        float lX = Mth.lerp(armsOut, baseLX, -0.05F);
+        float lY = Mth.lerp(armsOut, baseLY, 0.0F);
+        float lZ = Mth.lerp(armsOut, baseLZ, -0.05F);
+
+        // Фаза 2 -> Фаза 3: наша идеальная горизонтальная поза скрещенных рук "_"
         rX = Mth.lerp(armsCross, rX, -0.15F);
         rY = Mth.lerp(armsCross, rY, -0.10F);
-        rZ = Mth.lerp(armsCross, rZ, -1.55F);  // Строго горизонтально "_" вправо (к центру)
+        rZ = Mth.lerp(armsCross, rZ, -1.55F);
 
         lX = Mth.lerp(armsCross, lX, -0.15F);
         lY = Mth.lerp(armsCross, lY, 0.10F);
-        lZ = Mth.lerp(armsCross, lZ, 1.55F);   // Строго горизонтально "_" влево (к центру, поверх правой!)
+        lZ = Mth.lerp(armsCross, lZ, 1.55F);
 
         float breath = Mth.sin(ageInTicks * 0.08F) * 0.015F * prideStretch;
 
