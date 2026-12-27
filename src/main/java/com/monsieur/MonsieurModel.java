@@ -9,9 +9,6 @@ import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.util.Mth;
 
 public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
-    // Режим рендера только головы в тёмной комнате Зеркала
-    public static boolean mirrorHeadOnlyMode = false;
-
     private final ModelPart mask;
     private final ModelPart rightPupil;
     private final ModelPart leftPupil;
@@ -37,22 +34,20 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
                 CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(0.5F)),
                 PartPose.offset(0.0F, -6.0F, 0.0F));
 
-        // Согнутая 3D-маска поверх лица (левая часть с чёрной полосой < половины, правая белая с кровавой слезой)
+        // Согнутая 3D-маска поверх лица
         PartDefinition mask = head.addOrReplaceChild("mask",
                 CubeListBuilder.create(),
                 PartPose.offset(0.0F, 0.0F, 0.0F));
 
-        // Правая створка (с точки зрения игрока — левая сторона с чёрной полосой у края)
         mask.addOrReplaceChild("mask_right",
                 CubeListBuilder.create().texOffs(0, 64).addBox(-4.5F, -8.2F, -1.0F, 5.0F, 8.4F, 1.0F),
                 PartPose.offsetAndRotation(0.0F, 0.0F, -4.75F, 0.0F, -0.22F, 0.0F));
 
-        // Левая створка (с точки зрения игрока — правая белая сторона с красной глазницей и слезой)
         mask.addOrReplaceChild("mask_left",
                 CubeListBuilder.create().texOffs(16, 64).addBox(-0.5F, -8.2F, -1.0F, 5.0F, 8.4F, 1.0F),
                 PartPose.offsetAndRotation(0.0F, 0.0F, -4.75F, 0.0F, 0.22F, 0.0F));
 
-        // Узкие светящиеся зрачки глубоко за прорезями маски (опущены, чтобы не уходили наверх)
+        // Узкие светящиеся зрачки глубоко за прорезями маски
         head.addOrReplaceChild("right_pupil",
                 CubeListBuilder.create().texOffs(32, 64).addBox(-0.22F, -0.42F, -0.2F, 0.45F, 0.85F, 0.4F),
                 PartPose.offset(-2.15F, -3.75F, -4.25F));
@@ -66,7 +61,7 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
                 CubeListBuilder.create().texOffs(16, 16).addBox(-4.0F, 0.0F, -2.0F, 8.0F, 12.0F, 4.0F),
                 PartPose.offset(0.0F, -6.0F, 0.0F));
 
-        // Руки (опущенные плечи)
+        // Руки
         partdefinition.addOrReplaceChild(PartNames.RIGHT_ARM,
                 CubeListBuilder.create().texOffs(40, 16).addBox(-3.0F, -2.0F, -2.0F, 4.0F, 12.0F, 4.0F),
                 PartPose.offset(-5.0F, -3.0F, 0.0F));
@@ -91,16 +86,8 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
     public void setupAnim(MonsieurEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
         super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
 
-        // Если рендерим в Зеркале — скрываем тело, руки и ноги, оставляя только голову в темноте!
-        boolean showBody = !mirrorHeadOnlyMode;
-        this.body.visible = showBody;
-        this.rightArm.visible = showBody;
-        this.leftArm.visible = showBody;
-        this.rightLeg.visible = showBody;
-        this.leftLeg.visible = showBody;
-
-        this.head.y = mirrorHeadOnlyMode ? 18.0F : -6.0F;
-        this.hat.y = this.head.y;
+        this.head.y = -6.0F;
+        this.hat.y = -6.0F;
 
         this.body.y = -6.0F;
         this.body.yScale = 1.25F;
@@ -117,8 +104,7 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
         this.leftLeg.y = 9.0F;
         this.leftLeg.yScale = 1.25F;
 
-        // Расслабленные руки за спиной на 1-й стадии
-        if (entity.getStage() == 0 && !mirrorHeadOnlyMode) {
+        if (entity.getStage() == 0) {
             this.rightArm.xRot = 0.35F;
             this.rightArm.yRot = 0.22F;
             this.rightArm.zRot = -0.10F;
@@ -128,7 +114,6 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
             this.leftArm.zRot = 0.10F;
         }
 
-        // Плавное слежение зрачков строго в пределах прорезей маски
         float lookX = Mth.clamp(netHeadYaw / 75.0F, -0.35F, 0.35F);
         float lookY = Mth.clamp(headPitch / 75.0F, -0.18F, 0.28F);
 
