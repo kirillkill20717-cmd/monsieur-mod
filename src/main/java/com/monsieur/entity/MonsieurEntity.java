@@ -7,16 +7,14 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.animal.Fox;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -45,14 +43,10 @@ public class MonsieurEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        // Пристально следит за игроком
-        this.goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 48.0f, 0.85f));
-        // Замечает лис (любит наблюдать за ними)
-        this.goalSelector.addGoal(2, new LookAtPlayerGoal(this, Fox.class, 24.0f, 0.5f));
-        // Разглядывает других мобов и существ в окружающем мире
-        this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, LivingEntity.class, 20.0f, 0.35f));
-        // Оглядывается по сторонам, изучая окружающий мир, когда никто не отвлекает
-        this.goalSelector.addGoal(4, new RandomLookAroundGoal(this));
+        // Пристальный, неотрывный взгляд на игрока (вероятность 1.0f = не отводит глаза, когда игрок рядом!)
+        this.goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 48.0f, 1.0f));
+        // Если рядом нет игрока — может понаблюдать за лисой
+        this.goalSelector.addGoal(2, new LookAtPlayerGoal(this, Fox.class, 24.0f, 0.6f));
     }
 
     @Override
@@ -70,6 +64,9 @@ public class MonsieurEntity extends PathfinderMob {
         if (nearestPlayer == null || nearestPlayer.isCreative() || nearestPlayer.isSpectator()) {
             return;
         }
+
+        // Дополнительно удерживаем плавный фокус взгляда прямо на глазах игрока
+        this.getLookControl().setLookAt(nearestPlayer, 30.0F, 30.0F);
 
         double distance = this.distanceTo(nearestPlayer);
 
