@@ -174,9 +174,17 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
         this.head.xRot -= 0.15F * prideStretch;
         this.hat.copyFrom(this.head);
 
-        this.rightArm.y = -3.0F - liftY;
+        // Опускаем плечи чуть ниже при скрещивании рук (+3.5F по Y для правой, +1.5F для левой),
+        // чтобы руки легли строго горизонтально ("_") одна поверх другой в районе груди/живота!
+        float rightShoulderDrop = 3.5F * armsCross;
+        float leftShoulderDrop = 1.5F * armsCross;
+
+        this.rightArm.y = -3.0F - liftY + rightShoulderDrop;
+        this.rightArm.z = Mth.lerp(armsCross, 0.0F, -2.2F); // Чуть выводим вперёд перед пиджаком, чтобы не утопали в груди
         this.rightArm.yScale = 1.25F + stretch;
-        this.leftArm.y = -3.0F - liftY;
+
+        this.leftArm.y = -3.0F - liftY + leftShoulderDrop;
+        this.leftArm.z = Mth.lerp(armsCross, 0.0F, -2.6F);  // Левая чуть впереди правой, чтобы легла сверху без наложения
         this.leftArm.yScale = 1.25F + stretch;
 
         // Поза 1: руки расслабленно за спиной
@@ -192,19 +200,19 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
         lY = Mth.lerp(armsOut, lY, 0.0F);
         lZ = Mth.lerp(armsOut, lZ, -0.05F);
 
-        // Поза 3: Убираем букву "Х" и кладём руки РОВНО горизонтально одна над другой (как на рисунке)!
-        // 1. Увеличиваем yRot с 1.25F до 1.52F (~87 градусов), чтобы рука шла поперёк тела на 90°, а не по диагонали!
-        // 2. Убираем zRot в 0.0F (именно zRot давал наклон буквой "Х"!)
-        // 3. Делаем разницу по xRot побольше (-0.75F и -1.08F), чтобы одна рука легла чётко НАД другой, без пересечения!
-        rX = Mth.lerp(armsCross, rX, -0.75F);
-        rY = Mth.lerp(armsCross, rY, -1.52F);
-        rZ = Mth.lerp(armsCross, rZ, 0.0F);
+        // Поза 3: строгие горизонтальные линии "_" одна над другой!
+        // Секрет: в Minecraft оси вращаются в порядке Z -> Y -> X!
+        // Поэтому сначала кладём руку на 90° (1.57F) вбок по Z (отрицательный zRot для правой, положительный для левой — уводят кулаки ВНУТРЬ к центру),
+        // а yRot и xRot оставляем почти на 0, чтобы руки не задирались вверх к лицу!
+        rX = Mth.lerp(armsCross, rX, -0.15F);
+        rY = Mth.lerp(armsCross, rY, -0.10F);
+        rZ = Mth.lerp(armsCross, rZ, -1.55F);  // Строго горизонтально "_" вправо (к центру)
 
-        lX = Mth.lerp(armsCross, lX, -1.08F);
-        lY = Mth.lerp(armsCross, lY, 1.52F);
-        lZ = Mth.lerp(armsCross, lZ, 0.0F);
+        lX = Mth.lerp(armsCross, lX, -0.15F);
+        lY = Mth.lerp(armsCross, lY, 0.10F);
+        lZ = Mth.lerp(armsCross, lZ, 1.55F);   // Строго горизонтально "_" влево (к центру, поверх правой!)
 
-        float breath = Mth.sin(ageInTicks * 0.08F) * 0.02F * prideStretch;
+        float breath = Mth.sin(ageInTicks * 0.08F) * 0.015F * prideStretch;
 
         this.rightArm.xRot = rX + breath;
         this.rightArm.yRot = rY;
