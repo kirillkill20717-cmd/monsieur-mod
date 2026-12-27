@@ -14,7 +14,6 @@ import net.minecraft.world.phys.AABB;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -30,7 +29,6 @@ public class MonsieurMirrorScreen extends Screen {
 
     public static void recordGossip(String rawText) {
         if (rawText == null || rawText.isEmpty()) return;
-        // Убираем цветовые коды § для чистого отображения на пергаменте
         String clean = rawText.replaceAll("§.", "").trim();
         if (!HEARD_GOSSIPS.isEmpty() && HEARD_GOSSIPS.getFirst().equals(clean)) {
             return;
@@ -75,13 +73,20 @@ public class MonsieurMirrorScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        // Затемняем фон без размытия Minecraft 1.21.1, чтобы зеркало и текст оставались идеально чёткими
+        g.fillGradient(0, 0, this.width, this.height, 0x9908080C, 0xCC040406);
+    }
+
+    @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(g, mouseX, mouseY, partialTick);
+        // super.render сам вызовет наш чёткий renderBackground и отрисует кнопки поверх всего
+        super.render(g, mouseX, mouseY, partialTick);
 
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
 
-        // Ищем ближайшего настоящего Мсье в мире, чтобы зеркало отражало его реальную стадию и раздражение!
+        // Ищем ближайшего настоящего Мсье в мире, чтобы зеркало отражало его реальную стадию и раздражение
         MonsieurEntity liveMonsieur = null;
         if (mc.level != null && player != null) {
             AABB box = player.getBoundingBox().inflate(64.0);
@@ -108,7 +113,6 @@ public class MonsieurMirrorScreen extends Screen {
 
         // === 1. ЛЕВАЯ ЧАСТЬ: ТЁМНОЕ ЗЕРКАЛО ГОСПОДИНА ===
         int mirrorW = (int) (panelW * 0.38F);
-        // Внешняя рама зеркала (чёрно-серебристая)
         g.fill(leftX, topY, leftX + mirrorW, topY + panelH, 0xEE111115);
         g.renderOutline(leftX, topY, mirrorW, panelH, 0xFF7A7A85);
         g.renderOutline(leftX + 2, topY + 2, mirrorW - 4, panelH - 4, 0xFF3A3A42);
@@ -124,7 +128,7 @@ public class MonsieurMirrorScreen extends Screen {
         g.fill(glassX1 + 6, glassY1 + 8, glassX1 + 22, glassY1 + 10, 0x28FFFFFF);
         g.fill(glassX1 + 10, glassY1 + 13, glassX1 + 18, glassY1 + 14, 0x18FFFFFF);
 
-        // Если Мсье раздражён (annoyance >= 4) — на зеркале появляются багровые трещины!
+        // Если Мсье раздражён (annoyance >= 4) — на зеркале появляются багровые трещины
         if (annoyance >= 4) {
             g.fill(glassX2 - 18, glassY1 + 10, glassX2 - 8, glassY1 + 11, 0x99AA1111);
             g.fill(glassX2 - 12, glassY1 + 11, glassX2 - 11, glassY1 + 24, 0x99AA1111);
@@ -134,7 +138,7 @@ public class MonsieurMirrorScreen extends Screen {
             g.fill(glassX1 + 16, glassY2 - 21, glassX1 + 17, glassY2 - 8, 0xCCDD1111);
         }
 
-        // Живой 3D-портрет Monsieur внутри зеркала (следит взглядом за пальцем/курсором!)
+        // Живой 3D-портрет Monsieur внутри зеркала (следит взглядом за пальцем/курсором)
         if (this.previewMonsieur != null) {
             int centerX = (glassX1 + glassX2) / 2;
             int bottomY = glassY2 - 8;
@@ -197,7 +201,6 @@ public class MonsieurMirrorScreen extends Screen {
         // === 2. ПРАВАЯ ЧАСТЬ: ПЕРГАМЕНТ 1661 / ЖУРНАЛ НАБЛЮДЕНИЙ ===
         int rightPanelX = leftX + mirrorW + 2;
         int rightPanelW = panelW - mirrorW - 2;
-        // Тёплый состаренный пергамент с тёмно-бордовой рамкой (контрастирует с холодным зеркалом!)
         g.fill(rightPanelX, topY, rightPanelX + rightPanelW, topY + panelH, 0xF2E8DEC8);
         g.renderOutline(rightPanelX, topY, rightPanelW, panelH, 0xFF5C1A1A);
         g.renderOutline(rightPanelX + 2, topY + 2, rightPanelW - 4, panelH - 4, 0xFF8C7A5B);
@@ -275,8 +278,6 @@ public class MonsieurMirrorScreen extends Screen {
                 curY += 3;
             }
         }
-
-        super.render(g, mouseX, mouseY, partialTick);
     }
 
     private String getMonsieurOpinion(Player player, boolean isPresent, int stage, int annoyance) {
