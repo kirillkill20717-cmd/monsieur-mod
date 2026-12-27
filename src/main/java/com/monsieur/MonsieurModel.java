@@ -179,9 +179,11 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
         this.leftArm.y = -3.0F - liftY;
         this.leftArm.yScale = 1.25F + stretch;
 
+        // Поза 1: руки расслабленно за спиной
         float rX = 0.35F, rY = 0.22F, rZ = -0.10F;
         float lX = 0.35F, lY = -0.22F, lZ = 0.10F;
 
+        // Поза 2: руки выходят из-за спины и выпрямляются вдоль тела
         rX = Mth.lerp(armsOut, rX, -0.05F);
         rY = Mth.lerp(armsOut, rY, 0.0F);
         rZ = Mth.lerp(armsOut, rZ, 0.05F);
@@ -190,13 +192,15 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
         lY = Mth.lerp(armsOut, lY, 0.0F);
         lZ = Mth.lerp(armsOut, lZ, -0.05F);
 
-        rX = Mth.lerp(armsCross, rX, -1.35F);
-        rY = Mth.lerp(armsCross, rY, -0.25F);
-        rZ = Mth.lerp(armsCross, rZ, -1.25F);
+        // Поза 3: как у деревенского жителя (Villager) — руки уходят ВНУТРЬ поперёк груди друг над другом!
+        // Сначала поднимаем плечи вперёд (xRot ~ -0.75 / -0.92), а затем заворачиваем внутрь по Z в обратную сторону!
+        rX = Mth.lerp(armsCross, rX, -0.78F);
+        rY = Mth.lerp(armsCross, rY, -0.35F);
+        rZ = Mth.lerp(armsCross, rZ, 1.35F);   // Положительный zRot уводит правую руку влево (к центру груди)
 
-        lX = Mth.lerp(armsCross, lX, -1.48F);
-        lY = Mth.lerp(armsCross, lY, 0.25F);
-        lZ = Mth.lerp(armsCross, lZ, 1.25F);
+        lX = Mth.lerp(armsCross, lX, -0.92F);  // Чуть выше правой, чтобы легла сверху без мерцания
+        lY = Mth.lerp(armsCross, lY, 0.35F);
+        lZ = Mth.lerp(armsCross, lZ, -1.35F);  // Отрицательный zRot уводит левую руку вправо (к центру груди)
 
         float breath = Mth.sin(ageInTicks * 0.08F) * 0.02F * prideStretch;
 
