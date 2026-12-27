@@ -192,17 +192,17 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
         lY = Mth.lerp(armsOut, lY, 0.0F);
         lZ = Mth.lerp(armsOut, lZ, -0.05F);
 
-        // Поза 3: как у деревенского жителя (Villager) и иллюзиониста (Illager)!
-        // В ванильном Minecraft у жителя обе руки повернуты на xRot = -0.75F, yRot = 0, zRot = 0!
-        // Чтобы руки скрестились горизонтально на груди, мы поворачиваем их ВНУТРЬ по yRot (к центру груди)
-        // и слегка приподнимаем одну над другой по xRot, а zRot оставляем почти на нуле, чтобы локти не разъезжались в стороны!
-        rX = Mth.lerp(armsCross, rX, -0.82F);
-        rY = Mth.lerp(armsCross, rY, -1.25F);  // Отрицательный yRot поворачивает правую руку ВНУТРЬ поперёк груди!
-        rZ = Mth.lerp(armsCross, rZ, -0.15F);
+        // Поза 3: Убираем букву "Х" и кладём руки РОВНО горизонтально одна над другой (как на рисунке)!
+        // 1. Увеличиваем yRot с 1.25F до 1.52F (~87 градусов), чтобы рука шла поперёк тела на 90°, а не по диагонали!
+        // 2. Убираем zRot в 0.0F (именно zRot давал наклон буквой "Х"!)
+        // 3. Делаем разницу по xRot побольше (-0.75F и -1.08F), чтобы одна рука легла чётко НАД другой, без пересечения!
+        rX = Mth.lerp(armsCross, rX, -0.75F);
+        rY = Mth.lerp(armsCross, rY, -1.52F);
+        rZ = Mth.lerp(armsCross, rZ, 0.0F);
 
-        lX = Mth.lerp(armsCross, lX, -0.96F);  // Чуть выше правой, чтобы легла сверху без наложения текстур
-        lY = Mth.lerp(armsCross, lY, 1.25F);   // Положительный yRot поворачивает левую руку ВНУТРЬ поперёк груди!
-        lZ = Mth.lerp(armsCross, lZ, 0.15F);
+        lX = Mth.lerp(armsCross, lX, -1.08F);
+        lY = Mth.lerp(armsCross, lY, 1.52F);
+        lZ = Mth.lerp(armsCross, lZ, 0.0F);
 
         float breath = Mth.sin(ageInTicks * 0.08F) * 0.02F * prideStretch;
 
