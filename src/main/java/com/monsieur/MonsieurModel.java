@@ -33,7 +33,7 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
                 CubeListBuilder.create().texOffs(32, 0).addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(0.5F)),
                 PartPose.offset(0.0F, -6.0F, 0.0F));
 
-        // Согнутая 3D-маска поверх лица (z = -5.65F .. -4.65F — спереди перед глазами!)
+        // Согнутая 3D-маска поверх лица
         PartDefinition mask = head.addOrReplaceChild("mask",
                 CubeListBuilder.create(),
                 PartPose.offset(0.0F, 0.0F, -5.65F));
@@ -48,15 +48,14 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
                 CubeListBuilder.create().texOffs(0, 64).addBox(0.0F, -8.0F, 0.0F, 4.0F, 8.0F, 1.0F, new CubeDeformation(0.05F)),
                 PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.0F, -0.25F, 0.0F));
 
-        // Маленькие УЗКИЕ глаза, спрятанные ГЛУБОКО ЗА МАСКОЙ (z = -4.25F, позади задней стенки маски -4.65F!)
-        // Размеры: ширина 0.45F, высота 0.85F — узкие живые зрачки в глубине глазниц
+        // Маленькие узкие зрачки за маской — опущены ниже (y = -3.75F), чтобы смотрели прямо в глаза, а не вверх!
         head.addOrReplaceChild("right_pupil",
                 CubeListBuilder.create().texOffs(32, 64).addBox(-0.225F, -0.425F, -0.25F, 0.45F, 0.85F, 0.5F),
-                PartPose.offset(-2.5F, -4.25F, -4.25F));
+                PartPose.offset(-2.5F, -3.75F, -4.25F));
 
         head.addOrReplaceChild("left_pupil",
                 CubeListBuilder.create().texOffs(36, 64).addBox(-0.225F, -0.425F, -0.25F, 0.45F, 0.85F, 0.5F),
-                PartPose.offset(1.75F, -4.25F, -4.25F));
+                PartPose.offset(1.75F, -3.75F, -4.25F));
 
         // Тело и пиджак (2-й слой)
         PartDefinition body = partdefinition.addOrReplaceChild(PartNames.BODY,
@@ -128,24 +127,16 @@ public class MonsieurModel extends HumanoidModel<MonsieurEntity> {
         this.leftLeg.y = 9.0F;
         this.leftLeg.yScale = 1.25F;
 
-        // Живое движение зрачков:
-        // 1) Слежение за поворотом головы (когда игрок обходит моба или прыгает)
-        float lookX = Mth.clamp(netHeadYaw / 35.0F, -1.0F, 1.0F) * 0.36F;
-        float lookY = Mth.clamp(headPitch / 35.0F, -1.0F, 1.0F) * 0.28F;
+        // Зрачки отслеживают ТОЛЬКО реальный поворот головы на цель (без случайного «закатывания» туда-сюда!)
+        // Причём вверх двигаются совсем чуть-чуть (-0.08F), чтобы никогда не уходили под верхний край маски
+        float lookX = Mth.clamp(netHeadYaw / 45.0F, -1.0F, 1.0F) * 0.25F;
+        float lookY = Mth.clamp(headPitch / 45.0F, -0.5F, 1.0F) * 0.16F;
 
-        // 2) Резкие «живые» переводы взгляда (сканирование окружения: влево-вправо-вверх-вниз)
-        float scanWave = Mth.sin(ageInTicks * 0.07F) + 0.5F * Mth.sin(ageInTicks * 0.19F);
-        float dartX = Mth.clamp(scanWave * 0.28F, -0.32F, 0.32F);
-        float dartY = Mth.clamp(Mth.cos(ageInTicks * 0.05F) * 0.18F, -0.20F, 0.20F);
+        this.rightPupil.x = -2.5F + lookX;
+        this.rightPupil.y = -3.75F + lookY;
 
-        float totalX = Mth.clamp(lookX + dartX, -0.45F, 0.45F);
-        float totalY = Mth.clamp(lookY + dartY, -0.35F, 0.35F);
-
-        this.rightPupil.x = -2.5F + totalX;
-        this.rightPupil.y = -4.25F + totalY;
-
-        this.leftPupil.x = 1.75F + totalX;
-        this.leftPupil.y = -4.25F + totalY;
+        this.leftPupil.x = 1.75F + lookX;
+        this.leftPupil.y = -3.75F + lookY;
 
         // Расслабленные руки за спиной на стадии 0
         if (entity.getStage() == 0) {
