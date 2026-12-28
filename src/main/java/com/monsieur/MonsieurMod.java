@@ -25,6 +25,7 @@ public class MonsieurMod implements ModInitializer {
     public void onInitialize() {
         FabricDefaultAttributeRegistry.register(MONSIEUR, MonsieurEntity.createMonsieurAttributes());
         MonsieurFlowers.register();
+        MonsieurItems.register();
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             MonsieurCommand.register(dispatcher);
