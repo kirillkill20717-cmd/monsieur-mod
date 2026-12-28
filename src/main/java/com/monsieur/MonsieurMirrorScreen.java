@@ -111,8 +111,9 @@ public class MonsieurMirrorScreen extends Screen {
             }
         }
 
-        int stage = (liveMonsieur != null) ? liveMonsieur.getStage() : 0;
+        int stage = (liveMonsieur != null) ? liveMonsieur.getStage() : 1;
         int annoyance = (liveMonsieur != null) ? liveMonsieur.getAnnoyance() : 0;
+        int archetype = (liveMonsieur != null) ? liveMonsieur.getPlayerArchetype() : 0;
         boolean isPresent = (liveMonsieur != null);
 
         if (this.previewMonsieur != null) {
@@ -138,23 +139,19 @@ public class MonsieurMirrorScreen extends Screen {
         int glassY2 = topY + panelH - 36;
 
         if (!hasMetMonsieur) {
-            // ДО ВСТРЕЧИ: только глубокая темнота и два узких светящихся глаза (чуть крупнее и выразительнее)
             g.fillGradient(glassX1, glassY1, glassX2, glassY2, 0xFF07070A, 0xFF030305);
 
             int cx = (glassX1 + glassX2) / 2;
             int cy = (glassY1 + glassY2) / 2 - 14;
 
-            // Левый светящийся белый зрачок (мягкий ореол + яркий центр)
             g.fill(cx - 14, cy - 4, cx - 8, cy + 4, 0x22FFFFFF);
             g.fill(cx - 13, cy - 3, cx - 9, cy + 3, 0xFFFFFFFF);
 
-            // Правый светящийся алый зрачок (мягкий ореол + яркий центр)
             g.fill(cx + 8, cy - 4, cx + 14, cy + 4, 0x2DD91E26);
             g.fill(cx + 9, cy - 3, cx + 13, cy + 3, 0xFFE62028);
 
             g.drawCenteredString(this.font, "§8???", leftX + mirrorW / 2, glassY2 + 7, 0xFF555560);
         } else {
-            // ПОСЛЕ ВСТРЕЧИ: полное отражение Monsieur в полный рост
             g.fillGradient(glassX1, glassY1, glassX2, glassY2, 0xFF1D1F26, 0xFF0D0E12);
 
             g.fill(glassX1 + 6, glassY1 + 8, glassX1 + 20, glassY1 + 9, 0x22FFFFFF);
@@ -211,9 +208,10 @@ public class MonsieurMirrorScreen extends Screen {
                 this.previewMonsieur.yHeadRot = oldYHeadRot;
             }
 
+            // Исправлено: теперь выводим stage напрямую (1..10 без лишнего +1!)
             String stageText = isPresent
-                    ? ("АКТ " + (stage + 1) + " • РЯДОМ")
-                    : ("АКТ " + (stage + 1) + " • В ТЕНИ");
+                    ? ("АКТ " + stage + " • РЯДОМ")
+                    : ("АКТ " + stage + " • В ТЕНИ");
             int stageColor = isPresent ? (annoyance >= 6 ? 0xFFE04040 : 0xFFD8D8E4) : 0xFF7A7A88;
             g.drawCenteredString(this.font, stageText, leftX + mirrorW / 2, glassY2 + 6, stageColor);
 
@@ -288,7 +286,7 @@ public class MonsieurMirrorScreen extends Screen {
         int tw = textBoxW - 12;
 
         if (currentTab == 0) {
-            String whisper = getHorrorWhisper(hasMetMonsieur, isPresent, annoyance);
+            String whisper = getHorrorWhisper(hasMetMonsieur, isPresent, annoyance, archetype, stage);
             List<net.minecraft.util.FormattedCharSequence> lines = this.font.split(Component.literal(whisper), tw);
             for (var line : lines) {
                 if (ty > midY + boxH - 10) break;
@@ -317,7 +315,7 @@ public class MonsieurMirrorScreen extends Screen {
         }
     }
 
-    private String getHorrorWhisper(boolean met, boolean present, int annoyance) {
+    private String getHorrorWhisper(boolean met, boolean present, int annoyance, int archetype, int stage) {
         if (!met) {
             return "«Стекло холодное... Кто-то уже смотрит из-за кулис, но занавес ещё закрыт.»";
         }
@@ -326,6 +324,12 @@ public class MonsieurMirrorScreen extends Screen {
         }
         if (annoyance >= 8) {
             return "«Стекло трещит. Вы перешли черту... пьеса вот-вот оборвётся.»";
+        }
+        if (stage >= 2 && archetype == 1) {
+            return "«Он видит кровь на вашем клинке. Теперь он не защитник — он хищник, ждущий вашей ошибки.»";
+        }
+        if (stage >= 2 && archetype == 2) {
+            return "«Вы слишком хрупки в этом мире. Он держит в поле зрения любую тень за полверсты, чтобы не дать вам пасть.»";
         }
         if (annoyance >= 4) {
             return "«Он слышит каждый ваш лишний шаг. Не испытывайте его терпение.»";
