@@ -1,6 +1,7 @@
 package com.monsieur;
 
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -8,17 +9,33 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FlowerBlock;
 import net.minecraft.world.level.block.FlowerPotBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 
 public class MonsieurFlowers {
+    private static class MonsieurFlowerBlock extends FlowerBlock {
+        public MonsieurFlowerBlock(BlockBehaviour.Properties properties) {
+            super(MobEffects.REGENERATION, 5.0F, properties);
+        }
+
+        @Override
+        protected boolean mayPlaceOn(BlockState state, BlockGetter level, BlockPos pos) {
+            return super.mayPlaceOn(state, level, pos)
+                    || state.is(Blocks.SNOW)
+                    || state.is(Blocks.SNOW_BLOCK);
+        }
+    }
+
     public static final Block ROSE = registerBlock("rose",
-            new FlowerBlock(MobEffects.REGENERATION, 5.0F, BlockBehaviour.Properties.of()
+            new MonsieurFlowerBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
                     .noCollission()
                     .instabreak()
@@ -33,7 +50,7 @@ public class MonsieurFlowers {
                     .pushReaction(PushReaction.DESTROY)));
 
     public static final Block LAVENDER = registerBlock("lavender",
-            new FlowerBlock(MobEffects.NIGHT_VISION, 5.0F, BlockBehaviour.Properties.of()
+            new MonsieurFlowerBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_PURPLE)
                     .noCollission()
                     .instabreak()
@@ -66,8 +83,7 @@ public class MonsieurFlowers {
 
     public static void register() {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.NATURAL_BLOCKS).register(entries -> {
-            entries.accept(ROSE);
-            entries.accept(LAVENDER);
+            entries.addAfter(Blocks.BLUE_ORCHID, ROSE, LAVENDER);
         });
     }
 }

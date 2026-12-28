@@ -10,38 +10,29 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackLocationInfo;
-import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.PackSelectionConfig;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
-import net.minecraft.server.packs.repository.Pack;
-import net.minecraft.server.packs.repository.PackSource;
-import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.phys.AABB;
-import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.InputStream;
+import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 public class MonsieurClient implements ClientModInitializer {
     public static final ModelLayerLocation MONSIEUR_LAYER =
             new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(MonsieurMod.MOD_ID, "monsieur"), "main");
 
     public static KeyMapping openMirrorKey;
+    private static boolean flowerPackLoaded = false;
 
     @Override
     public void onInitializeClient() {
@@ -53,8 +44,7 @@ public class MonsieurClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlock(MonsieurFlowers.LAVENDER, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MonsieurFlowers.POTTED_LAVENDER, RenderType.cutout());
 
-        // Регистрируем встроенный виртуальный ресурспак в памяти для моделей цветов, горшков и русского перевода
-        registerVirtualFlowerAssets();
+        createAndEnableFlowerResourcePack();
 
         openMirrorKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.monsieur.open_mirror",
@@ -68,6 +58,16 @@ public class MonsieurClient implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (!flowerPackLoaded && client.getResourcePackRepository() != null) {
+                flowerPackLoaded = true;
+                PackRepository repo = client.getResourcePackRepository();
+                repo.reload();
+                if (repo.addPack("file/monsieur_flowers.zip")) {
+                    client.options.updateResourcePacks(repo);
+                    client.reloadResourcePacks();
+                }
+            }
+
             if (client.level != null && client.player != null && client.player.tickCount % 10 == 0) {
                 AABB box = client.player.getBoundingBox().inflate(48.0);
                 if (!client.level.getEntitiesOfClass(MonsieurEntity.class, box).isEmpty()) {
@@ -92,106 +92,41 @@ public class MonsieurClient implements ClientModInitializer {
         });
     }
 
-    private static void registerVirtualFlowerAssets() {
-        Map<String, String> virtualJson = new HashMap<>();
-        String[] flowers = {"rose", "lavender"};
-        for (String flower : flowers) {
-            virtualJson.put("blockstates/" + flower + ".json",
-                    "{\"variants\":{\"\":{\"model\":\"monsieur:block/" + flower + "\"}}}");
-            virtualJson.put("blockstates/potted_" + flower + ".json",
-                    "{\"variants\":{\"\":{\"model\":\"monsieur:block/potted_" + flower + "\"}}}");
-            virtualJson.put("models/block/" + flower + ".json",
-                    "{\"parent\":\"minecraft:block/cross\",\"textures\":{\"cross\":\"monsieur:block/" + flower + "\"}}}");
-            virtualJson.put("models/block/potted_" + flower + ".json",
-                    "{\"parent\":\"minecraft:block/flower_pot_cross\",\"textures\":{\"plant\":\"monsieur:block/" + flower + "\"}}}");
-            virtualJson.put("models/item/" + flower + ".json",
-                    "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"monsieur:block/" + flower + "\"}}}");
-        }
-        virtualJson.put("lang/ru_ru.json",
-                "{\"block.monsieur.rose\":\"Роза\",\"block.monsieur.potted_rose\":\"Роза в горшке\",\"block.monsieur.lavender\":\"Лаванда\",\"block.monsieur.potted_lavender\":\"Лаванда в горшке\"}");
+    private static void createAndEnableFlowerResourcePack() {
+        try {
+            Path resourcePacksDir = FabricLoader.getInstance().getGameDir().resolve("resourcepacks");
+            Files.createDirectories(resourcePacksDir);
+            Path zipPath = resourcePacksDir.resolve("monsieur_flowers.zip");
 
-        PackLocationInfo info = new PackLocationInfo(
-                "monsieur_virtual_flowers",
-                Component.literal("Monsieur Flowers Assets"),
-                PackSource.BUILT_IN,
-                Optional.empty()
-        );
+            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(zipPath.toFile()))) {
+                writeZipEntry(zos, "pack.mcmeta",
+                        "{\"pack\":{\"pack_format\":34,\"description\":\"Monsieur Flowers\"}}");
 
-        PackResources resources = new PackResources() {
-            @Nullable
-            @Override
-            public IoSupplier<InputStream> getRootResource(String... elements) {
-                return null;
-            }
-
-            @Nullable
-            @Override
-            public IoSupplier<InputStream> getResource(PackType packType, ResourceLocation location) {
-                if (packType == PackType.CLIENT_RESOURCES && location.getNamespace().equals(MonsieurMod.MOD_ID)) {
-                    String content = virtualJson.get(location.getPath());
-                    if (content != null) {
-                        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-                        return () -> new ByteArrayInputStream(bytes);
-                    }
+                String[] flowers = {"rose", "lavender"};
+                for (String flower : flowers) {
+                    writeZipEntry(zos, "assets/monsieur/blockstates/" + flower + ".json",
+                            "{\"variants\":{\"\":{\"model\":\"monsieur:block/" + flower + "\"}}}");
+                    writeZipEntry(zos, "assets/monsieur/blockstates/potted_" + flower + ".json",
+                            "{\"variants\":{\"\":{\"model\":\"monsieur:block/potted_" + flower + "\"}}}");
+                    writeZipEntry(zos, "assets/monsieur/models/block/" + flower + ".json",
+                            "{\"parent\":\"minecraft:block/cross\",\"textures\":{\"cross\":\"monsieur:block/" + flower + "\"}}}");
+                    writeZipEntry(zos, "assets/monsieur/models/block/potted_" + flower + ".json",
+                            "{\"parent\":\"minecraft:block/flower_pot_cross\",\"textures\":{\"plant\":\"monsieur:block/" + flower + "\"}}}");
+                    writeZipEntry(zos, "assets/monsieur/models/item/" + flower + ".json",
+                            "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"monsieur:block/" + flower + "\"}}}");
                 }
-                return null;
+
+                writeZipEntry(zos, "assets/monsieur/lang/ru_ru.json",
+                        "{\"block.monsieur.rose\":\"Роза\",\"block.monsieur.potted_rose\":\"Роза в горшке\",\"block.monsieur.lavender\":\"Лаванда\",\"block.monsieur.potted_lavender\":\"Лаванда в горшке\"}");
             }
-
-            @Override
-            public void listResources(PackType packType, String namespace, String path, ResourceOutput resourceOutput) {
-                if (packType == PackType.CLIENT_RESOURCES && namespace.equals(MonsieurMod.MOD_ID)) {
-                    for (Map.Entry<String, String> entry : virtualJson.entrySet()) {
-                        if (entry.getKey().startsWith(path)) {
-                            byte[] bytes = entry.getValue().getBytes(StandardCharsets.UTF_8);
-                            resourceOutput.accept(
-                                    ResourceLocation.fromNamespaceAndPath(namespace, entry.getKey()),
-                                    () -> new ByteArrayInputStream(bytes)
-                            );
-                        }
-                    }
-                }
-            }
-
-            @Override
-            public Set<String> getNamespaces(PackType type) {
-                return type == PackType.CLIENT_RESOURCES ? Set.of(MonsieurMod.MOD_ID) : Set.of();
-            }
-
-            @Nullable
-            @Override
-            public <T> T getMetadataSection(MetadataSectionSerializer<T> deserializer) throws IOException {
-                return null;
-            }
-
-            @Override
-            public PackLocationInfo location() {
-                return info;
-            }
-
-            @Override
-            public void close() {
-            }
-        };
-
-        Pack pack = Pack.readMetaAndCreate(
-                info,
-                new Pack.ResourcesSupplier() {
-                    @Override
-                    public PackResources openPrimary(PackLocationInfo location) {
-                        return resources;
-                    }
-
-                    @Override
-                    public PackResources openFull(PackLocationInfo location, Pack.Metadata metadata) {
-                        return resources;
-                    }
-                },
-                PackType.CLIENT_RESOURCES,
-                new PackSelectionConfig(true, Pack.Position.TOP, false)
-        );
-
-        if (pack != null) {
-            Minecraft.getInstance().getResourcePackRepository().addPack(pack.getId());
+        } catch (Exception e) {
+            e.printStackTrace();
         }
+    }
+
+    private static void writeZipEntry(ZipOutputStream zos, String path, String content) throws Exception {
+        zos.putNextEntry(new ZipEntry(path));
+        zos.write(content.getBytes(StandardCharsets.UTF_8));
+        zos.closeEntry();
     }
 }
