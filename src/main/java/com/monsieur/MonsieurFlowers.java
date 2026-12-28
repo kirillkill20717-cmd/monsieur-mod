@@ -10,6 +10,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FlowerBlock;
@@ -31,6 +32,12 @@ public class MonsieurFlowers {
             return super.mayPlaceOn(state, level, pos)
                     || state.is(Blocks.SNOW)
                     || state.is(Blocks.SNOW_BLOCK);
+        }
+
+        @Override
+        protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+            BlockPos below = pos.below();
+            return this.mayPlaceOn(level.getBlockState(below), level, below);
         }
     }
 
