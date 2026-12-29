@@ -83,7 +83,7 @@ public class MonsieurInteractions {
             ItemStack stack = itemEntity.getItem();
             boolean isBlueFlower = stack.is(Items.BLUE_ORCHID) || stack.is(Items.CORNFLOWER);
             boolean isCustomFlower = stack.is(MonsieurFlowers.ROSE.asItem()) || stack.is(MonsieurFlowers.LAVENDER.asItem());
-            boolean isAnyFlowerOrFood = stack.is(ItemTags.FLOWERS) || stack.has(net.minecraft.core.component.DataComponents.FOOD)
+            boolean isAnyFlowerOrFood = stack.is(ItemTags.FLOWERS) || stack.has(net.minecraft.core.component.DataComponents.FOOD);
 
             if (isBlueFlower || isCustomFlower || isAnyFlowerOrFood) {
                 if (stack.is(MonsieurFlowers.ROSE.asItem())) memory.setRememberedGift("rose");
