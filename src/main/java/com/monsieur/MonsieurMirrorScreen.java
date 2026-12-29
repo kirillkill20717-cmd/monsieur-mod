@@ -113,7 +113,7 @@ public class MonsieurMirrorScreen extends Screen {
 
         int stage = (liveMonsieur != null) ? liveMonsieur.getStage() : 1;
         int annoyance = (liveMonsieur != null) ? liveMonsieur.getAnnoyance() : 0;
-        int archetype = (liveMonsieur != null) ? liveMonsieur.getPlayerArchetype() : 0;
+        int archetype = (liveMonsieur != null) ? liveMonsieur.getArchetype() : 0;
         boolean isPresent = (liveMonsieur != null);
 
         if (this.previewMonsieur != null) {
