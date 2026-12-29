@@ -1,0 +1,148 @@
+package com.monsieur.entity;
+
+import com.monsieur.MonsieurMemory;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+public class MonsieurBehavior {
+    public static void handleDoorPassage(MonsieurEntity m, ServerLevel level) {
+        Vec3 forward = m.getLookAngle().normalize();
+        BlockPos frontFeet = BlockPos.containing(m.getX() + forward.x * 1.1, m.getY() + 0.2, m.getZ() + forward.z * 1.1);
+        BlockPos frontHead = frontFeet.above();
+        BlockState stateFeet = level.getBlockState(frontFeet);
+        BlockState stateHead = level.getBlockState(frontHead);
+
+        if (stateFeet.getBlock() instanceof DoorBlock || stateHead.getBlock() instanceof DoorBlock) {
+            BlockPos doorBase = (stateFeet.getBlock() instanceof DoorBlock) ? frontFeet : frontHead;
+            BlockState doorState = level.getBlockState(doorBase);
+
+            if (doorState.hasProperty(DoorBlock.OPEN) && !doorState.getValue(DoorBlock.OPEN)) {
+                level.setBlock(doorBase, doorState.setValue(DoorBlock.OPEN, true), 10);
+                level.playSound(null, doorBase, SoundEvents.WOODEN_DOOR_OPEN, SoundSource.BLOCKS, 0.8F, 0.9F);
+            }
+
+            Vec3 through = m.position().add(forward.scale(2.1));
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, m.getX(), m.getY() + 1.2, m.getZ(), 10, 0.2, 0.6, 0.2, 0.01);
+            m.teleportTo(through.x, m.getY(), through.z);
+            level.sendParticles(ParticleTypes.SMOKE, m.getX(), m.getY() + 1.2, m.getZ(), 8, 0.2, 0.6, 0.2, 0.01);
+
+            BlockState afterState = level.getBlockState(doorBase);
+            if (afterState.getBlock() instanceof DoorBlock && afterState.hasProperty(DoorBlock.OPEN) && afterState.getValue(DoorBlock.OPEN)) {
+                level.setBlock(doorBase, afterState.setValue(DoorBlock.OPEN, false), 10);
+                level.playSound(null, doorBase, SoundEvents.WOODEN_DOOR_CLOSE, SoundSource.BLOCKS, 0.7F, 0.85F);
+            }
+            m.doorCooldown = 35;
+        }
+    }
+
+    public static void tryInspectNearbyBlock(MonsieurEntity m, ServerLevel level, Player player) {
+        BlockPos center = m.blockPosition();
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-4, -1, -4), center.offset(4, 2, 4))) {
+            BlockState state = level.getBlockState(pos);
+            if (state.getBlock() instanceof ChestBlock || state.is(Blocks.CRAFTING_TABLE) || state.is(BlockTags.BEDS) || state.is(BlockTags.FLOWER_POTS)) {
+                m.inspectedBlockPos = pos.immutable();
+                m.setActionState(MonsieurEntity.ACTION_INSPECTING);
+                m.actionTimer = 70;
+                m.getNavigation().moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.85);
+                if (m.getRandom().nextFloat() < 0.5F) {
+                    m.sendRemark(player, "§7§o«Любопытные вещи вы храните здесь...»");
+                }
+                return;
+            }
+        }
+    }
+
+    public static void updatePlayerArchetype(MonsieurEntity m, ServerPlayer player, MonsieurMemory memory) {
+        int mobKills = player.getStats().getValue(Stats.CUSTOM.get(Stats.MOB_KILLS));
+        int playerKills = player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAYER_KILLS));
+        int deaths = player.getStats().getValue(Stats.CUSTOM.get(Stats.DEATHS));
+        int attacks = memory.getPlayerAttackCount();
+
+        int newArch = MonsieurEntity.ARCHETYPE_NORMAL;
+        if (attacks >= 1 || playerKills >= 1 || mobKills >= 35 || player.swinging) {
+            newArch = MonsieurEntity.ARCHETYPE_KILLER;
+        } else if (deaths >= 2 || (player.getHealth() < player.getMaxHealth() * 0.6F && mobKills < 10)) {
+            newArch = MonsieurEntity.ARCHETYPE_FRAGILE;
+        }
+        m.setArchetype(newArch);
+        if (m.getAttribute(Attributes.MOVEMENT_SPEED) != null) {
+            m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(newArch == MonsieurEntity.ARCHETYPE_KILLER ? 0.32 : 0.25);
+        }
+    }
+
+    public static void handleStageMovement(MonsieurEntity m, Player player, double distance, int stage) {
+        double minDist, maxDist, speed;
+        switch (stage) {
+            case 1 -> { minDist = 22.0; maxDist = 35.0; speed = 0.85; }
+            case 2 -> { minDist = 15.0; maxDist = 24.0; speed = 0.90; }
+            case 3 -> { minDist = 10.0; maxDist = 15.0; speed = 0.95; }
+            case 4 -> { minDist = 7.0;  maxDist = 11.0; speed = 0.95; }
+            case 5 -> { minDist = 5.0;  maxDist = 8.0;  speed = 1.00; }
+            case 6 -> { minDist = 3.0;  maxDist = 5.0;  speed = 1.00; }
+            case 7 -> { minDist = 2.5;  maxDist = 4.0;  speed = 1.05; }
+            case 8 -> { minDist = 2.0;  maxDist = 3.0;  speed = 1.15; }
+            case 9 -> { minDist = 1.8;  maxDist = 4.5;  speed = 1.20; }
+            default -> { minDist = 2.0; maxDist = 3.5;  speed = 1.25; }
+        }
+        if (distance > maxDist) {
+            m.getNavigation().moveTo(player, speed);
+        } else if (distance < minDist) {
+            Vec3 away = m.position().subtract(player.position()).normalize();
+            m.getNavigation().moveTo(m.getX() + away.x * 4.0, m.getY(), m.getZ() + away.z * 4.0, speed);
+        } else {
+            m.getNavigation().stop();
+        }
+    }
+
+    public static void handleNoiseReaction(MonsieurEntity m, ServerLevel level, Player player, int stage) {
+        boolean noisy = player.isSprinting() || (!player.onGround() && player.getDeltaMovement().y > 0.1) || player.swinging;
+        if (noisy) {
+            int nextAnnoy = m.getAnnoyance() + 1;
+            m.setAnnoyance(nextAnnoy);
+            if (nextAnnoy % 4 == 0) {
+                level.playSound(null, m.blockPosition(), SoundEvents.ENDERMAN_STARE, SoundSource.HOSTILE, 0.35F, 0.55F);
+                m.sendRemark(player, "§7§o«Слишком много суеты... Тише.»");
+            }
+            if (nextAnnoy >= 12) {
+                if (stage <= 3) {
+                    m.vanishInBlackSmoke(level);
+                } else if (stage >= 8) {
+                    m.setMood(m.getRandom().nextBoolean() ? MonsieurEntity.MOOD_OFFENDED : MonsieurEntity.MOOD_IGNORING);
+                    m.setAnnoyance(0);
+                    m.sendRemark(player, "§8§o«Вы утомляете меня.»");
+                }
+            }
+        } else if (player.isShiftKeyDown() && m.getAnnoyance() > 0) {
+            m.setAnnoyance(m.getAnnoyance() - 1);
+        }
+    }
+
+    public static void handleSpecialTeleports(MonsieurEntity m, ServerLevel level, Player player, double distance, int stage) {
+        if (stage >= 7 && m.getArchetype() == MonsieurEntity.ARCHETYPE_FRAGILE && m.getTarget() != null && m.distanceTo(m.getTarget()) > 9.0 && m.tickCount % 40 == 0) {
+            LivingEntity target = m.getTarget();
+            Vec3 behind = target.position().subtract(target.getLookAngle().scale(1.6));
+            m.teleportTo(behind.x, target.getY(), behind.z);
+            level.sendParticles(ParticleTypes.PORTAL, m.getX(), m.getY() + 1.0, m.getZ(), 18, 0.3, 0.6, 0.3, 0.05);
+        }
+        if (stage == 9 && distance > 12.0 && m.tickCount % 80 == 0 && m.getRandom().nextFloat() < 0.45F) {
+            Vec3 behind = player.position().subtract(player.getLookAngle().scale(2.2));
+            m.teleportTo(behind.x, player.getY(), behind.z);
+            level.sendParticles(ParticleTypes.SMOKE, m.getX(), m.getY() + 1.0, m.getZ(), 12, 0.25, 0.5, 0.25, 0.02);
+            m.sendRemark(player, "§5§o«Куда же вы? Мы ещё не закончили.»");
+        }
+    }
+}
