@@ -28,7 +28,7 @@ public class MonsieurMod implements ModInitializer {
         MonsieurItems.register();
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-            MonsieurCommand.register(dispatcher);
+            MonsieurCommand.register();
         });
         VillagerGossipHandler.register();
         MonsieurSpawner.register();
