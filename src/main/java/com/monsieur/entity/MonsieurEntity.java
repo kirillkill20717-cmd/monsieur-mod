@@ -133,9 +133,10 @@ public class MonsieurEntity extends PathfinderMob {
     }
 
     private boolean shouldAttackWeakPlayer(Player player) {
-        if (player.isCreative() || player.isSpectator()) return false;
+        if (this.chaseTimer > 0 || player.isCreative() || player.isSpectator()) return false;
         return getStage() >= 7 && getArchetype() == ARCHETYPE_KILLER && (player.getHealth() / player.getMaxHealth()) <= 0.35F;
     }
+    
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
