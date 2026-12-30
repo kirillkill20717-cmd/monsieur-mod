@@ -8,7 +8,11 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
@@ -25,30 +29,56 @@ import org.joml.Vector3f;
 
 public class MonsieurHorrorEvents {
 
+    private static void showScreenTitle(Player player, String text) {
+        if (player instanceof ServerPlayer sp) {
+            sp.connection.send(new ClientboundSetTitlesAnimationPacket(5, 22, 5));
+            sp.connection.send(new ClientboundSetTitleTextPacket(Component.literal(text)));
+        }
+    }
+
     public static void startHideAndSeek(MonsieurEntity m, ServerLevel level, Player player) {
         if (m.chaseTimer > 0 || m.chaseCooldown > 0) return;
-        m.chaseTimer = 500; // 25 секунд напряжённых пряток
+        m.chaseTimer = 590; // 4.5 сек (90 тиков) счёт на экране + 25 сек поиска
         m.hiddenTicks = 0;
         m.lastKnownPlayerPos = player.position();
         m.setMood(MonsieurEntity.MOOD_UNPREDICTABLE);
+        m.setTarget(null);
+        m.getNavigation().stop();
 
         level.playSound(null, player.blockPosition(), SoundEvents.WARDEN_AMBIENT, SoundSource.HOSTILE, 0.85F, 0.55F);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, m.getX(), m.getY() + 1.1, m.getZ(), 18, 0.3, 0.7, 0.3, 0.02);
-        m.sendRemark(player, "§5§o«Раз... два... три... Попробуйте спрятаться.»");
+        showScreenTitle(player, "§5§oРаз...");
     }
 
     public static void tickHideAndSeek(MonsieurEntity m, ServerLevel level, Player player, MonsieurMemory memory) {
         m.chaseTimer--;
+        m.setTarget(null);
+
+        // Фаза отсчёта (первые 4.5 секунды: тики 589 -> 500) — Мсье стоит и считает!
+        if (m.chaseTimer > 500) {
+            m.getNavigation().stop();
+            m.lastKnownPlayerPos = player.position();
+
+            if (m.chaseTimer == 560) {
+                level.playSound(null, player.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 0.85F, 0.8F);
+                showScreenTitle(player, "§5§oДва...");
+            } else if (m.chaseTimer == 530) {
+                level.playSound(null, player.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 1.0F, 1.0F);
+                showScreenTitle(player, "§c§oТри...");
+            } else if (m.chaseTimer == 501) {
+                m.sendRemark(player, "§5§o«Прячьтесь... Я иду искать.»");
+            }
+            return;
+        }
+
         double dist = m.distanceTo(player);
 
-        // Звук сердцебиения усиливается, когда Мсье приближается
         int heartInterval = dist < 5.0 ? 12 : (dist < 10.0 ? 20 : 32);
         if (m.tickCount % heartInterval == 0 && dist < 18.0) {
             float vol = (float) Math.max(0.25, 1.1 - (dist / 18.0));
             level.playSound(null, player.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, vol, 0.9F);
         }
 
-        // Тёмный дымный шлейф во время охоты
         if (m.tickCount % 4 == 0) {
             level.sendParticles(ParticleTypes.SMOKE, m.getX(), m.getY() + 0.9, m.getZ(), 3, 0.2, 0.5, 0.2, 0.01);
         }
@@ -57,15 +87,13 @@ public class MonsieurHorrorEvents {
         if (canSee) {
             m.lastKnownPlayerPos = player.position();
             m.hiddenTicks = 0;
-            m.getNavigation().moveTo(player, 1.32);
+            m.getNavigation().moveTo(player, 1.15);
 
-            // Поймал игрока! Оставляет ровно 1 сердце (если было больше) для адреналина
+            // Поймал! Оставляет ровно 1 сердце и отпускает
             if (dist <= 1.85) {
                 float hp = player.getHealth();
                 if (hp > 2.0F) {
-                    player.hurt(level.damageSources().mobAttack(m), hp - 2.0F);
-                } else {
-                    player.hurt(level.damageSources().mobAttack(m), 0.5F);
+                    player.setHealth(2.0F);
                 }
                 level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_STARE, SoundSource.HOSTILE, 0.9F, 0.6F);
                 level.sendParticles(ParticleTypes.SQUID_INK, m.getX(), m.getY() + 1.1, m.getZ(), 16, 0.3, 0.6, 0.3, 0.03);
@@ -74,19 +102,16 @@ public class MonsieurHorrorEvents {
                 return;
             }
         } else {
-            // Игрок за укрытием! Если зажал Shift — счётчик скрытности растёт
             if (player.isShiftKeyDown()) {
                 m.hiddenTicks++;
             } else {
                 m.hiddenTicks = Math.max(0, m.hiddenTicks - 1);
             }
 
-            // Мсье идёт проверять последнее место, где видел игрока
             if (m.lastKnownPlayerPos != null) {
-                m.getNavigation().moveTo(m.lastKnownPlayerPos.x, m.lastKnownPlayerPos.y, m.lastKnownPlayerPos.z, 1.15);
+                m.getNavigation().moveTo(m.lastKnownPlayerPos.x, m.lastKnownPlayerPos.y, m.lastKnownPlayerPos.z, 1.05);
             }
 
-            // 4 секунды (80 тиков) в укрытии на Shift — игрок победил в прятках!
             if (m.hiddenTicks >= 80) {
                 memory.addAffection(25);
                 m.syncFromMemory(memory);
@@ -107,14 +132,14 @@ public class MonsieurHorrorEvents {
         m.chaseTimer = 0;
         m.hiddenTicks = 0;
         m.lastKnownPlayerPos = null;
-        m.chaseCooldown = 2400; // Перерыв 2 минуты до следующей игры
+        m.chaseCooldown = 2400;
+        m.setTarget(null);
         m.getNavigation().stop();
         if (calmDown) {
             m.setMood(MonsieurEntity.MOOD_CALM);
         }
     }
-
-    // Гашение ближайшего факела и фантомные шаги / скрипы дверей
+        // Гашение ближайшего факела и фантомные шаги / скрипы дверей
     public static void triggerParanoiaEffect(MonsieurEntity m, ServerLevel level, Player player) {
         if (m.getRandom().nextBoolean()) {
             // Ищем факел в радиусе 6 блоков от Мсье или игрока
