@@ -61,6 +61,13 @@ public class MonsieurEntity extends PathfinderMob {
     int actionTimer = 0;
     int doorCooldown = 0;
     int remarkCooldown = 200;
+    int chaseTimer = 0;
+    int chaseCooldown = 600;
+    int hiddenTicks = 0;
+    int shadowTimer = 0;
+    boolean cluePlantedThisInspect = false;
+    Vec3 lastKnownPlayerPos = null;
+    Vec3 shadowPos = null;
     BlockPos inspectedBlockPos = null;
     final Set<UUID> ownDroppedGifts = new HashSet<>();
 
@@ -141,7 +148,7 @@ public class MonsieurEntity extends PathfinderMob {
         if (MonsieurInteractions.handleHurt(this, source)) return false;
         return super.hurt(source, amount);
     }
-
+    
     @Override
     public void tick() {
         super.tick();
@@ -156,9 +163,11 @@ public class MonsieurEntity extends PathfinderMob {
         if (this.actionTimer > 0 && --this.actionTimer == 0) {
             setActionState(ACTION_NONE);
             this.inspectedBlockPos = null;
+            this.cluePlantedThisInspect = false;
         }
         if (this.doorCooldown > 0) this.doorCooldown--;
         if (this.remarkCooldown > 0) this.remarkCooldown--;
+        if (this.chaseCooldown > 0) this.chaseCooldown--;
 
         if (stage == 1 && serverLevel.isDay()) {
             vanishInBlackSmoke(serverLevel);
@@ -169,6 +178,36 @@ public class MonsieurEntity extends PathfinderMob {
         if (nearestPlayer == null || nearestPlayer.isCreative() || nearestPlayer.isSpectator()) return;
 
         double distance = this.distanceTo(nearestPlayer);
+
+        // Тикаем тень за окном / в лесу
+        MonsieurHorrorEvents.tickShadowPhantom(this, serverLevel, nearestPlayer);
+
+        // Если активна игра в прятки-догонялки
+        if (this.chaseTimer > 0) {
+            if (this.tickCount % 5 == 0 && this.doorCooldown == 0) {
+                MonsieurBehavior.handleDoorPassage(this, serverLevel, nearestPlayer);
+            }
+            if (this.tickCount % 30 == 0 && this.getRandom().nextFloat() < 0.35F) {
+                MonsieurHorrorEvents.triggerParanoiaEffect(this, serverLevel, nearestPlayer);
+            }
+            MonsieurHorrorEvents.tickHideAndSeek(this, serverLevel, nearestPlayer, memory);
+            return;
+        }
+
+        // Ночной запуск пряток на стадии 6+ (раз в пару минут с шансом)
+        if (stage >= 6 && serverLevel.isNight() && this.chaseCooldown == 0 && distance < 16.0 && this.tickCount % 200 == 0 && this.getRandom().nextFloat() < 0.35F) {
+            MonsieurHorrorEvents.startHideAndSeek(this, serverLevel, nearestPlayer);
+            return;
+        }
+
+        // Ночные эффекты паранойи (тушение факелов, фантомные шаги, тень вдали)
+        if (stage >= 5 && serverLevel.isNight() && distance < 22.0 && this.tickCount % 260 == 0) {
+            if (this.getRandom().nextFloat() < 0.45F) {
+                MonsieurHorrorEvents.triggerParanoiaEffect(this, serverLevel, nearestPlayer);
+            } else if (stage <= 9) {
+                MonsieurHorrorEvents.spawnShadowPhantom(this, serverLevel, nearestPlayer);
+            }
+        }
 
         if (stage <= 2) {
             Vec3 toMonsieur = this.position().subtract(nearestPlayer.position()).normalize();
@@ -183,12 +222,16 @@ public class MonsieurEntity extends PathfinderMob {
             MonsieurBehavior.updatePlayerArchetype(this, sp, memory);
         }
 
-        // Наклон и осмотр блока включаются ТОЛЬКО когда он подошёл вплотную (<= 1.6 блока)
         if (this.inspectedBlockPos != null) {
             double distToBlock = this.position().distanceTo(Vec3.atCenterOf(this.inspectedBlockPos));
             if (distToBlock <= 1.65) {
                 this.getNavigation().stop();
                 setActionState(ACTION_INSPECTING);
+                // Подкидываем улику/подарок в сундук с шансом 40%
+                if (!this.cluePlantedThisInspect && stage >= 4 && this.getRandom().nextFloat() < 0.40F) {
+                    this.cluePlantedThisInspect = true;
+                    MonsieurHorrorEvents.plantClueInChest(this, serverLevel, nearestPlayer, this.inspectedBlockPos);
+                }
             } else {
                 setActionState(ACTION_NONE);
             }
@@ -203,7 +246,6 @@ public class MonsieurEntity extends PathfinderMob {
             this.getLookControl().setLookAt(nearestPlayer, 30.0F, 30.0F);
         }
 
-        // Проверяем двери каждые 5 тиков даже если навигация временно остановилась перед дверью
         if (this.tickCount % 5 == 0 && this.doorCooldown == 0) {
             MonsieurBehavior.handleDoorPassage(this, serverLevel, nearestPlayer);
         }
