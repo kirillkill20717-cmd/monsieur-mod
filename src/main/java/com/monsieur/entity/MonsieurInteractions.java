@@ -3,7 +3,9 @@ package com.monsieur.entity;
 import com.monsieur.MonsieurFlowers;
 import com.monsieur.MonsieurItems;
 import com.monsieur.MonsieurMemory;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -16,12 +18,15 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
 public class MonsieurInteractions {
+    private static final String GIFT_TAG = "MonsieurGiftItem";
+
     public static InteractionResult handleInteract(MonsieurEntity m, Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (!m.level().isClientSide() && m.level() instanceof ServerLevel serverLevel) {
@@ -80,10 +85,24 @@ public class MonsieurInteractions {
         for (ItemEntity itemEntity : items) {
             if (m.ownDroppedGifts.contains(itemEntity.getUUID())) continue;
 
+            // Игнорируем предметы, которые НЕ выбрасывал игрок (например, ягоды с кустов)
+            if (itemEntity.getOwner() == null) continue;
+
             ItemStack stack = itemEntity.getItem();
+
+            // Защита от возврата подарков самого Мсье (не даёт фармить стадию)
+            CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+            if (customData != null && customData.copyTag().getBoolean(GIFT_TAG)) {
+                m.sendRemark(player, "§7§o«Это мой подарок для вас. Не стоит возвращать его.»");
+                itemEntity.setPickUpDelay(0);
+                Vec3 backToPlayer = player.position().subtract(itemEntity.position()).normalize();
+                itemEntity.setDeltaMovement(backToPlayer.x * 0.25, 0.2, backToPlayer.z * 0.25);
+                continue;
+            }
+
             boolean isBlueFlower = stack.is(Items.BLUE_ORCHID) || stack.is(Items.CORNFLOWER);
             boolean isCustomFlower = stack.is(MonsieurFlowers.ROSE.asItem()) || stack.is(MonsieurFlowers.LAVENDER.asItem());
-            boolean isAnyFlowerOrFood = stack.is(ItemTags.FLOWERS) || stack.has(net.minecraft.core.component.DataComponents.FOOD);
+            boolean isAnyFlowerOrFood = stack.is(ItemTags.FLOWERS) || stack.has(DataComponents.FOOD);
 
             if (isBlueFlower || isCustomFlower || isAnyFlowerOrFood) {
                 if (stack.is(MonsieurFlowers.ROSE.asItem())) memory.setRememberedGift("rose");
@@ -126,6 +145,11 @@ public class MonsieurInteractions {
         } else {
             gift = new ItemStack(stage >= 7 ? MonsieurItems.THEATRE_FEATHER : Items.AMETHYST_SHARD);
         }
+
+        // Помечаем подаренный предмет скрытым тегом, чтобы его нельзя было переподарить Мсье
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean(GIFT_TAG, true);
+        gift.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 
         Vec3 dir = player.position().subtract(m.position()).normalize();
         ItemEntity drop = new ItemEntity(level, m.getX() + dir.x * 0.8, m.getY() + 1.2, m.getZ() + dir.z * 0.8, gift);
