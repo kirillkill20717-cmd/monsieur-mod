@@ -183,17 +183,29 @@ public class MonsieurEntity extends PathfinderMob {
             MonsieurBehavior.updatePlayerArchetype(this, sp, memory);
         }
 
+        // Наклон и осмотр блока включаются ТОЛЬКО когда он подошёл вплотную (<= 1.6 блока)
+        if (this.inspectedBlockPos != null) {
+            double distToBlock = this.position().distanceTo(Vec3.atCenterOf(this.inspectedBlockPos));
+            if (distToBlock <= 1.65) {
+                this.getNavigation().stop();
+                setActionState(ACTION_INSPECTING);
+            } else {
+                setActionState(ACTION_NONE);
+            }
+        }
+
         if (mood == MOOD_IGNORING) {
             Vec3 awayLook = this.position().add(this.position().subtract(nearestPlayer.position()));
             this.getLookControl().setLookAt(awayLook.x, this.getEyeY(), awayLook.z, 25.0F, 25.0F);
-        } else if (getActionState() == ACTION_INSPECTING && this.inspectedBlockPos != null) {
+        } else if (this.inspectedBlockPos != null) {
             this.getLookControl().setLookAt(this.inspectedBlockPos.getX() + 0.5, this.inspectedBlockPos.getY() + 0.5, this.inspectedBlockPos.getZ() + 0.5, 30.0F, 30.0F);
         } else {
             this.getLookControl().setLookAt(nearestPlayer, 30.0F, 30.0F);
         }
 
-        if (this.tickCount % 10 == 0 && this.doorCooldown == 0 && this.getNavigation().isInProgress()) {
-            MonsieurBehavior.handleDoorPassage(this, serverLevel);
+        // Проверяем двери каждые 5 тиков даже если навигация временно остановилась перед дверью
+        if (this.tickCount % 5 == 0 && this.doorCooldown == 0) {
+            MonsieurBehavior.handleDoorPassage(this, serverLevel, nearestPlayer);
         }
 
         if (stage >= 5 && nearestPlayer.isSleeping() && distance < 14.0) {
@@ -218,13 +230,13 @@ public class MonsieurEntity extends PathfinderMob {
             MonsieurInteractions.giveGiftToPlayer(this, serverLevel, nearestPlayer, memory, stage);
         }
 
-        if (this.tickCount % 120 == 0 && stage >= 3 && getActionState() == ACTION_NONE && !this.getNavigation().isInProgress()) {
+        if (this.tickCount % 120 == 0 && stage >= 3 && this.inspectedBlockPos == null && !this.getNavigation().isInProgress()) {
             MonsieurBehavior.tryInspectNearbyBlock(this, serverLevel, nearestPlayer);
         }
 
         MonsieurBehavior.handleSpecialTeleports(this, serverLevel, nearestPlayer, distance, stage);
 
-        if (this.getTarget() == null && !nearestPlayer.isSleeping() && getActionState() != ACTION_INSPECTING) {
+        if (this.getTarget() == null && !nearestPlayer.isSleeping() && this.inspectedBlockPos == null) {
             MonsieurBehavior.handleStageMovement(this, nearestPlayer, distance, stage);
         }
 
