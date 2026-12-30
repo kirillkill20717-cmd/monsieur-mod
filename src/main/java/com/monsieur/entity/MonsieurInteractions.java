@@ -32,7 +32,7 @@ public class MonsieurInteractions {
         if (!m.level().isClientSide() && m.level() instanceof ServerLevel serverLevel) {
             int stage = m.getStage();
             if (player.isShiftKeyDown() && player.getItemInHand(hand).isEmpty()) {
-                if (stage >= 5 && m.getMood() != MonsieurEntity.MOOD_IGNORING) {
+                if (stage >= 5 && m.getMood() != MonsieurEntity.MOOD_IGNORING && m.chaseTimer <= 0) {
                     m.setMood(MonsieurEntity.MOOD_CALM);
                     m.setAnnoyance(0);
                     m.setActionState(MonsieurEntity.ACTION_PURRING);
@@ -64,16 +64,18 @@ public class MonsieurInteractions {
                 m.syncFromMemory(memory);
                 m.setMood(m.getStage() >= 8 ? MonsieurEntity.MOOD_IGNORING : MonsieurEntity.MOOD_OFFENDED);
 
+                // Запускаем прятки-догонялки при ударе!
+                m.chaseCooldown = 0;
+                MonsieurHorrorEvents.startHideAndSeek(m, serverLevel, player);
+
                 if (m.getArchetype() == MonsieurEntity.ARCHETYPE_KILLER && m.getStage() >= 3 && m.getRandom().nextFloat() < 0.65F) {
                     Vec3 side = m.getLookAngle().cross(new Vec3(0, 1, 0)).normalize()
                             .scale(m.getRandom().nextBoolean() ? 2.4 : -2.4);
                     m.teleportTo(m.getX() + side.x, m.getY(), m.getZ() + side.z);
                     serverLevel.sendParticles(ParticleTypes.SMOKE, m.getX(), m.getY() + 1.0, m.getZ(), 10, 0.25, 0.5, 0.25, 0.02);
                     m.level().playSound(null, m.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 0.9F, 0.7F);
-                    m.sendRemark(player, "§c§o«Слишком предсказуемо.»");
                     return true;
                 }
-                m.sendRemark(player, "§c§o«Я запомню этот удар.»");
             }
         }
         return false;
@@ -84,13 +86,10 @@ public class MonsieurInteractions {
         List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, box);
         for (ItemEntity itemEntity : items) {
             if (m.ownDroppedGifts.contains(itemEntity.getUUID())) continue;
-
-            // Игнорируем предметы, которые НЕ выбрасывал игрок (например, ягоды с кустов)
             if (itemEntity.getOwner() == null) continue;
 
             ItemStack stack = itemEntity.getItem();
 
-            // Защита от возврата подарков самого Мсье (не даёт фармить стадию)
             CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
             if (customData != null && customData.copyTag().getBoolean(GIFT_TAG)) {
                 m.sendRemark(player, "§7§o«Это мой подарок для вас. Не стоит возвращать его.»");
@@ -146,7 +145,6 @@ public class MonsieurInteractions {
             gift = new ItemStack(stage >= 7 ? MonsieurItems.THEATRE_FEATHER : Items.AMETHYST_SHARD);
         }
 
-        // Помечаем подаренный предмет скрытым тегом, чтобы его нельзя было переподарить Мсье
         CompoundTag tag = new CompoundTag();
         tag.putBoolean(GIFT_TAG, true);
         gift.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
