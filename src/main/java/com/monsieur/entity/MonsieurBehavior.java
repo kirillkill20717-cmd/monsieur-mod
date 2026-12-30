@@ -27,7 +27,6 @@ public class MonsieurBehavior {
         BlockPos center = m.blockPosition();
         BlockPos foundDoorLower = null;
 
-        // Ищем ближайшую дверь в радиусе 2.5 блоков
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-2, -1, -2), center.offset(2, 1, 2))) {
             BlockState state = level.getBlockState(pos);
             if (state.getBlock() instanceof DoorBlock) {
@@ -45,15 +44,12 @@ public class MonsieurBehavior {
         if (toDoor.lengthSqr() < 0.01) return;
 
         Vec3 dir = toDoor.normalize();
-        // Проверяем, что дверь действительно между Мсье и игроком (он хочет пройти к игроку)
         Vec3 toPlayer = new Vec3(player.getX() - m.getX(), 0, player.getZ() - m.getZ()).normalize();
         if (dir.dot(toPlayer) < 0.35) return;
 
-        // Точка строго за дверью (в 1.35 блока от центра двери)
         Vec3 dest = doorCenter.add(dir.scale(1.35));
         BlockPos destPos = BlockPos.containing(dest.x, foundDoorLower.getY(), dest.z);
 
-        // Проверяем, что за дверью есть куда встать (нет сплошной стены)
         if (!level.getBlockState(destPos).getCollisionShape(level, destPos).isEmpty()) return;
 
         BlockState doorState = level.getBlockState(foundDoorLower);
@@ -79,10 +75,8 @@ public class MonsieurBehavior {
         BlockPos center = m.blockPosition();
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-3, -1, -3), center.offset(3, 1, 3))) {
             BlockState state = level.getBlockState(pos);
-            // Убрали кровати, оставили только сундуки, верстаки и горшки
             if (state.getBlock() instanceof ChestBlock || state.is(Blocks.CRAFTING_TABLE) || state.is(BlockTags.FLOWER_POTS)) {
                 Vec3 targetCenter = Vec3.atCenterOf(pos);
-                // Проверяем прямую видимость до блока, чтобы не смотрел сквозь стены
                 BlockHitResult hit = level.clip(new ClipContext(
                         m.getEyePosition(),
                         targetCenter,
@@ -94,15 +88,33 @@ public class MonsieurBehavior {
                     continue;
                 }
 
+                BlockPos standPos = findSafeFloorNextTo(level, pos);
+                if (standPos == null) continue;
+
                 m.inspectedBlockPos = pos.immutable();
                 m.actionTimer = 90;
-                m.getNavigation().moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.85);
+                m.getNavigation().moveTo(standPos.getX() + 0.5, standPos.getY(), standPos.getZ() + 0.5, 0.8);
                 if (m.getRandom().nextFloat() < 0.5F) {
                     m.sendRemark(player, "§7§o«Любопытные вещи вы храните здесь...»");
                 }
                 return;
             }
         }
+    }
+
+    private static BlockPos findSafeFloorNextTo(ServerLevel level, BlockPos target) {
+        BlockPos[] neighbors = new BlockPos[]{
+                target.north(), target.south(), target.east(), target.west()
+        };
+        for (BlockPos n : neighbors) {
+            BlockState feet = level.getBlockState(n);
+            BlockState below = level.getBlockState(n.below());
+            boolean isBed = feet.is(BlockTags.BEDS) || below.is(BlockTags.BEDS);
+            if (!isBed && feet.getCollisionShape(level, n).isEmpty() && !below.getCollisionShape(level, n.below()).isEmpty()) {
+                return n;
+            }
+        }
+        return null;
     }
 
     public static void updatePlayerArchetype(MonsieurEntity m, ServerPlayer player, MonsieurMemory memory) {
@@ -112,30 +124,30 @@ public class MonsieurBehavior {
         int attacks = memory.getPlayerAttackCount();
 
         int newArch = MonsieurEntity.ARCHETYPE_NORMAL;
-        if (attacks >= 1 || playerKills >= 1 || mobKills >= 35 || player.swinging) {
+        if (attacks >= 2 || playerKills >= 1 || mobKills >= 35) {
             newArch = MonsieurEntity.ARCHETYPE_KILLER;
         } else if (deaths >= 2 || (player.getHealth() < player.getMaxHealth() * 0.6F && mobKills < 10)) {
             newArch = MonsieurEntity.ARCHETYPE_FRAGILE;
         }
         m.setArchetype(newArch);
         if (m.getAttribute(Attributes.MOVEMENT_SPEED) != null) {
-            m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(newArch == MonsieurEntity.ARCHETYPE_KILLER ? 0.32 : 0.25);
+            m.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.23);
         }
     }
 
     public static void handleStageMovement(MonsieurEntity m, Player player, double distance, int stage) {
         double minDist, maxDist, speed;
         switch (stage) {
-            case 1 -> { minDist = 22.0; maxDist = 35.0; speed = 0.85; }
-            case 2 -> { minDist = 15.0; maxDist = 24.0; speed = 0.90; }
-            case 3 -> { minDist = 10.0; maxDist = 15.0; speed = 0.95; }
-            case 4 -> { minDist = 7.0;  maxDist = 11.0; speed = 0.95; }
-            case 5 -> { minDist = 5.0;  maxDist = 8.0;  speed = 1.00; }
-            case 6 -> { minDist = 3.0;  maxDist = 5.0;  speed = 1.00; }
-            case 7 -> { minDist = 2.5;  maxDist = 4.0;  speed = 1.05; }
-            case 8 -> { minDist = 2.0;  maxDist = 3.0;  speed = 1.15; }
-            case 9 -> { minDist = 1.8;  maxDist = 4.5;  speed = 1.20; }
-            default -> { minDist = 2.0; maxDist = 3.5;  speed = 1.25; }
+            case 1 -> { minDist = 22.0; maxDist = 35.0; speed = 0.80; }
+            case 2 -> { minDist = 15.0; maxDist = 24.0; speed = 0.85; }
+            case 3 -> { minDist = 10.0; maxDist = 15.0; speed = 0.85; }
+            case 4 -> { minDist = 7.0;  maxDist = 11.0; speed = 0.90; }
+            case 5 -> { minDist = 5.0;  maxDist = 8.0;  speed = 0.90; }
+            case 6 -> { minDist = 3.0;  maxDist = 5.0;  speed = 0.95; }
+            case 7 -> { minDist = 2.5;  maxDist = 4.0;  speed = 0.95; }
+            case 8 -> { minDist = 2.0;  maxDist = 3.0;  speed = 1.00; }
+            case 9 -> { minDist = 1.8;  maxDist = 4.5;  speed = 1.00; }
+            default -> { minDist = 2.0; maxDist = 3.5;  speed = 1.05; }
         }
         if (distance > maxDist) {
             m.getNavigation().moveTo(player, speed);
@@ -179,7 +191,7 @@ public class MonsieurBehavior {
         }
         if (stage == 9 && distance > 12.0 && m.tickCount % 80 == 0 && m.getRandom().nextFloat() < 0.45F) {
             Vec3 behind = player.position().subtract(player.getLookAngle().scale(2.2));
-            m.teleportTo(behind.x, player.getY(), behind.z);
+                        m.teleportTo(behind.x, player.getY(), behind.z);
             level.sendParticles(ParticleTypes.SMOKE, m.getX(), m.getY() + 1.0, m.getZ(), 12, 0.25, 0.5, 0.25, 0.02);
             m.sendRemark(player, "§5§o«Куда же вы? Мы ещё не закончили.»");
         }
