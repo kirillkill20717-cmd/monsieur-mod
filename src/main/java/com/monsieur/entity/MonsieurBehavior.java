@@ -12,51 +12,90 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public class MonsieurBehavior {
-    public static void handleDoorPassage(MonsieurEntity m, ServerLevel level) {
-        Vec3 forward = m.getLookAngle().normalize();
-        BlockPos frontFeet = BlockPos.containing(m.getX() + forward.x * 1.1, m.getY() + 0.2, m.getZ() + forward.z * 1.1);
-        BlockPos frontHead = frontFeet.above();
-        BlockState stateFeet = level.getBlockState(frontFeet);
-        BlockState stateHead = level.getBlockState(frontHead);
+    public static void handleDoorPassage(MonsieurEntity m, ServerLevel level, Player player) {
+        BlockPos center = m.blockPosition();
+        BlockPos foundDoorLower = null;
 
-        if (stateFeet.getBlock() instanceof DoorBlock || stateHead.getBlock() instanceof DoorBlock) {
-            BlockPos doorBase = (stateFeet.getBlock() instanceof DoorBlock) ? frontFeet : frontHead;
-            BlockState doorState = level.getBlockState(doorBase);
-
-            if (doorState.hasProperty(DoorBlock.OPEN) && !doorState.getValue(DoorBlock.OPEN)) {
-                level.setBlock(doorBase, doorState.setValue(DoorBlock.OPEN, true), 10);
-                level.playSound(null, doorBase, SoundEvents.WOODEN_DOOR_OPEN, SoundSource.BLOCKS, 0.8F, 0.9F);
+        // Ищем ближайшую дверь в радиусе 2.5 блоков
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-2, -1, -2), center.offset(2, 1, 2))) {
+            BlockState state = level.getBlockState(pos);
+            if (state.getBlock() instanceof DoorBlock) {
+                BlockPos lower = state.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos.immutable();
+                if (foundDoorLower == null || m.distanceToSqr(Vec3.atCenterOf(lower)) < m.distanceToSqr(Vec3.atCenterOf(foundDoorLower))) {
+                    foundDoorLower = lower;
+                }
             }
-
-            Vec3 through = m.position().add(forward.scale(2.1));
-            level.sendParticles(ParticleTypes.LARGE_SMOKE, m.getX(), m.getY() + 1.2, m.getZ(), 10, 0.2, 0.6, 0.2, 0.01);
-            m.teleportTo(through.x, m.getY(), through.z);
-            level.sendParticles(ParticleTypes.SMOKE, m.getX(), m.getY() + 1.2, m.getZ(), 8, 0.2, 0.6, 0.2, 0.01);
-
-            BlockState afterState = level.getBlockState(doorBase);
-            if (afterState.getBlock() instanceof DoorBlock && afterState.hasProperty(DoorBlock.OPEN) && afterState.getValue(DoorBlock.OPEN)) {
-                level.setBlock(doorBase, afterState.setValue(DoorBlock.OPEN, false), 10);
-                level.playSound(null, doorBase, SoundEvents.WOODEN_DOOR_CLOSE, SoundSource.BLOCKS, 0.7F, 0.85F);
-            }
-            m.doorCooldown = 35;
         }
+
+        if (foundDoorLower == null) return;
+
+        Vec3 doorCenter = Vec3.atBottomCenterOf(foundDoorLower);
+        Vec3 toDoor = new Vec3(doorCenter.x - m.getX(), 0, doorCenter.z - m.getZ());
+        if (toDoor.lengthSqr() < 0.01) return;
+
+        Vec3 dir = toDoor.normalize();
+        // Проверяем, что дверь действительно между Мсье и игроком (он хочет пройти к игроку)
+        Vec3 toPlayer = new Vec3(player.getX() - m.getX(), 0, player.getZ() - m.getZ()).normalize();
+        if (dir.dot(toPlayer) < 0.35) return;
+
+        // Точка строго за дверью (в 1.35 блока от центра двери)
+        Vec3 dest = doorCenter.add(dir.scale(1.35));
+        BlockPos destPos = BlockPos.containing(dest.x, foundDoorLower.getY(), dest.z);
+
+        // Проверяем, что за дверью есть куда встать (нет сплошной стены)
+        if (!level.getBlockState(destPos).getCollisionShape(level, destPos).isEmpty()) return;
+
+        BlockState doorState = level.getBlockState(foundDoorLower);
+        if (doorState.hasProperty(DoorBlock.OPEN) && !doorState.getValue(DoorBlock.OPEN)) {
+            level.setBlock(foundDoorLower, doorState.setValue(DoorBlock.OPEN, true), 10);
+            level.playSound(null, foundDoorLower, SoundEvents.WOODEN_DOOR_OPEN, SoundSource.BLOCKS, 0.8F, 0.9F);
+        }
+
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, m.getX(), m.getY() + 1.1, m.getZ(), 10, 0.2, 0.5, 0.2, 0.01);
+        m.teleportTo(dest.x, foundDoorLower.getY(), dest.z);
+        level.sendParticles(ParticleTypes.SMOKE, m.getX(), m.getY() + 1.1, m.getZ(), 8, 0.2, 0.5, 0.2, 0.01);
+
+        BlockState afterState = level.getBlockState(foundDoorLower);
+        if (afterState.getBlock() instanceof DoorBlock && afterState.hasProperty(DoorBlock.OPEN) && afterState.getValue(DoorBlock.OPEN)) {
+            level.setBlock(foundDoorLower, afterState.setValue(DoorBlock.OPEN, false), 10);
+            level.playSound(null, foundDoorLower, SoundEvents.WOODEN_DOOR_CLOSE, SoundSource.BLOCKS, 0.7F, 0.85F);
+        }
+        m.getNavigation().stop();
+        m.doorCooldown = 40;
     }
 
     public static void tryInspectNearbyBlock(MonsieurEntity m, ServerLevel level, Player player) {
         BlockPos center = m.blockPosition();
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-4, -1, -4), center.offset(4, 2, 4))) {
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-3, -1, -3), center.offset(3, 1, 3))) {
             BlockState state = level.getBlockState(pos);
-            if (state.getBlock() instanceof ChestBlock || state.is(Blocks.CRAFTING_TABLE) || state.is(BlockTags.BEDS) || state.is(BlockTags.FLOWER_POTS)) {
+            // Убрали кровати, оставили только сундуки, верстаки и горшки
+            if (state.getBlock() instanceof ChestBlock || state.is(Blocks.CRAFTING_TABLE) || state.is(BlockTags.FLOWER_POTS)) {
+                Vec3 targetCenter = Vec3.atCenterOf(pos);
+                // Проверяем прямую видимость до блока, чтобы не смотрел сквозь стены
+                BlockHitResult hit = level.clip(new ClipContext(
+                        m.getEyePosition(),
+                        targetCenter,
+                        ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE,
+                        m
+                ));
+                if (hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(pos)) {
+                    continue;
+                }
+
                 m.inspectedBlockPos = pos.immutable();
-                m.setActionState(MonsieurEntity.ACTION_INSPECTING);
-                m.actionTimer = 70;
+                m.actionTimer = 90;
                 m.getNavigation().moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.85);
                 if (m.getRandom().nextFloat() < 0.5F) {
                     m.sendRemark(player, "§7§o«Любопытные вещи вы храните здесь...»");
