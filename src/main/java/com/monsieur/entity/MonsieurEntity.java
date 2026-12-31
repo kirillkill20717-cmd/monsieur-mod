@@ -178,7 +178,13 @@ public class MonsieurEntity extends PathfinderMob {
         Player nearestPlayer = serverLevel.getNearestPlayer(this, 128.0);
         if (nearestPlayer == null || nearestPlayer.isCreative() || nearestPlayer.isSpectator()) return;
 
-        double distance = this.distanceTo(nearestPlayer);
+                double distance = this.distanceTo(nearestPlayer);
+
+        if (nearestPlayer instanceof ServerPlayer sp) {
+            if (distance < 36.0) com.monsieur.MonsieurAdvancements.grant(sp, "root");
+            if (stage >= 5) com.monsieur.MonsieurAdvancements.grant(sp, "stage_5");
+            if (stage >= 10) com.monsieur.MonsieurAdvancements.grant(sp, "stage_10");
+        }
 
         // Тикаем тень за окном / в лесу
         MonsieurHorrorEvents.tickShadowPhantom(this, serverLevel, nearestPlayer);
