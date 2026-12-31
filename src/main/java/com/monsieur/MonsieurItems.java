@@ -7,6 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -62,7 +63,10 @@ public class MonsieurItems {
                 int idx = level.random.nextInt(NOTES.length);
                 player.displayClientMessage(Component.literal(NOTES[idx]), false);
 
-                // Чтение записки добавляет +15 очков привязанности
+                if (player instanceof ServerPlayer sp) {
+                    MonsieurAdvancements.grant(sp, "read_note");
+                }
+
                 MonsieurMemory memory = MonsieurMemory.get(serverLevel);
                 memory.addAffection(15);
 
