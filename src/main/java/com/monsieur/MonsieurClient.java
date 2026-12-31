@@ -55,10 +55,6 @@ public class MonsieurClient implements ClientModInitializer {
                 "category.monsieur"
         ));
 
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-            MonsieurMirrorScreen.resetEncounter();
-        });
-
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (!flowerPackLoaded && client.getResourcePackRepository() != null) {
                 flowerPackLoaded = true;
