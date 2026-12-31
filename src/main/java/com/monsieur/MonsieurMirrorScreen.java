@@ -2,6 +2,7 @@ package com.monsieur;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.monsieur.entity.MonsieurEntity;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -15,6 +16,8 @@ import net.minecraft.world.phys.AABB;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -24,7 +27,9 @@ public class MonsieurMirrorScreen extends Screen {
     private static final ResourceLocation PORTRAIT_THEATRE =
             ResourceLocation.fromNamespaceAndPath(MonsieurMod.MOD_ID, "textures/gui/portrait_theatre.png");
 
+    private static boolean loadedFromDisk = false;
     private static boolean hasMetMonsieur = false;
+    private static int savedStage = 1;
     private static final LinkedList<String> HEARD_GOSSIPS = new LinkedList<>();
 
     private MonsieurEntity previewMonsieur;
@@ -32,15 +37,49 @@ public class MonsieurMirrorScreen extends Screen {
 
     public MonsieurMirrorScreen() {
         super(Component.literal("Зеркало Господина"));
+        ensureLoaded();
+    }
+
+    private static Path getMirrorSavePath() {
+        return FabricLoader.getInstance().getConfigDir().resolve("monsieur_mirror.txt");
+    }
+
+    private static void ensureLoaded() {
+        if (loadedFromDisk) return;
+        loadedFromDisk = true;
+        try {
+            Path path = getMirrorSavePath();
+            if (Files.exists(path)) {
+                String[] parts = Files.readString(path).trim().split(":");
+                if (parts.length >= 2) {
+                    hasMetMonsieur = Boolean.parseBoolean(parts[0]);
+                    savedStage = Math.max(1, Math.min(10, Integer.parseInt(parts[1])));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void saveToDisk() {
+        try {
+            Files.writeString(getMirrorSavePath(), hasMetMonsieur + ":" + savedStage);
+        } catch (Exception ignored) {
+        }
     }
 
     public static void markEncountered() {
-        hasMetMonsieur = true;
+        ensureLoaded();
+        if (!hasMetMonsieur) {
+            hasMetMonsieur = true;
+            saveToDisk();
+        }
     }
 
     public static void resetEncounter() {
         hasMetMonsieur = false;
+        savedStage = 1;
         HEARD_GOSSIPS.clear();
+        saveToDisk();
     }
 
     public static void recordGossip(String rawText) {
@@ -97,21 +136,27 @@ public class MonsieurMirrorScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
+        ensureLoaded();
 
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
 
         MonsieurEntity liveMonsieur = null;
         if (mc.level != null && player != null) {
-            AABB box = player.getBoundingBox().inflate(64.0);
+            AABB box = player.getBoundingBox().inflate(128.0);
             List<MonsieurEntity> list = mc.level.getEntitiesOfClass(MonsieurEntity.class, box);
             if (!list.isEmpty()) {
                 liveMonsieur = list.get(0);
-                hasMetMonsieur = true;
+                int liveStage = liveMonsieur.getStage();
+                if (!hasMetMonsieur || savedStage != liveStage) {
+                    hasMetMonsieur = true;
+                    savedStage = liveStage;
+                    saveToDisk();
+                }
             }
         }
 
-        int stage = (liveMonsieur != null) ? liveMonsieur.getStage() : 1;
+        int stage = (liveMonsieur != null) ? liveMonsieur.getStage() : savedStage;
         int annoyance = (liveMonsieur != null) ? liveMonsieur.getAnnoyance() : 0;
         int archetype = (liveMonsieur != null) ? liveMonsieur.getArchetype() : 0;
         boolean isPresent = (liveMonsieur != null);
