@@ -117,6 +117,9 @@ public class MonsieurHorrorEvents {
                 m.syncFromMemory(memory);
                 level.playSound(null, m.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.7F, 0.85F);
                 m.sendRemark(player, "§d§o«Хм... Браво. Вы умеете исчезать.»");
+                if (player instanceof ServerPlayer sp) {
+                    com.monsieur.MonsieurAdvancements.grant(sp, "win_hide_and_seek");
+                }
                 endHideAndSeek(m, true);
                 return;
             }
@@ -139,15 +142,17 @@ public class MonsieurHorrorEvents {
             m.setMood(MonsieurEntity.MOOD_CALM);
         }
     }
-        // Гашение ближайшего факела и фантомные шаги / скрипы дверей
+
     public static void triggerParanoiaEffect(MonsieurEntity m, ServerLevel level, Player player) {
         if (m.getRandom().nextBoolean()) {
-            // Ищем факел в радиусе 6 блоков от Мсье или игрока
             BlockPos center = m.getRandom().nextBoolean() ? m.blockPosition() : player.blockPosition();
             for (BlockPos pos : BlockPos.betweenClosed(center.offset(-5, -2, -5), center.offset(5, 3, 5))) {
                 BlockState state = level.getBlockState(pos);
                 if (state.getBlock() instanceof TorchBlock || state.is(Blocks.WALL_TORCH) || state.is(Blocks.SOUL_TORCH) || state.is(Blocks.SOUL_WALL_TORCH)) {
                     level.destroyBlock(pos, true);
+                    if (player instanceof ServerPlayer sp) {
+                        com.monsieur.MonsieurAdvancements.grant(sp, "extinguish_torch");
+                    }
                     level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.8F, 0.75F);
                     level.sendParticles(ParticleTypes.LARGE_SMOKE, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 8, 0.15, 0.2, 0.15, 0.01);
                     return;
@@ -155,7 +160,6 @@ public class MonsieurHorrorEvents {
             }
         }
 
-        // Фантомный звук шагов или скрипа двери прямо за спиной игрока
         Vec3 behind = player.position().subtract(player.getLookAngle().scale(2.8));
         BlockPos soundPos = BlockPos.containing(behind.x, player.getY(), behind.z);
         if (m.getRandom().nextBoolean()) {
@@ -165,7 +169,6 @@ public class MonsieurHorrorEvents {
         }
     }
 
-    // Подкидывание улики/подарка в сундук, который осматривает Мсье
     public static void plantClueInChest(MonsieurEntity m, ServerLevel level, Player player, BlockPos chestPos) {
         BlockEntity be = level.getBlockEntity(chestPos);
         if (!(be instanceof ChestBlockEntity chest)) return;
@@ -178,13 +181,15 @@ public class MonsieurHorrorEvents {
                 else if (r == 1) clue = new ItemStack(Items.BLUE_ORCHID);
                 else clue = new ItemStack(m.getRandom().nextBoolean() ? MonsieurItems.THEATRE_FEATHER : MonsieurFlowers.ROSE.asItem());
 
-                // Помечаем тегом подарка, чтобы игрок не переподарил его обратно
                 CompoundTag tag = new CompoundTag();
                 tag.putBoolean("MonsieurGiftItem", true);
                 clue.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 
                 chest.setItem(slot, clue);
                 chest.setChanged();
+                if (player instanceof ServerPlayer sp) {
+                    com.monsieur.MonsieurAdvancements.grant(sp, "chest_clue");
+                }
                 level.playSound(null, chestPos, SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS, 0.35F, 0.75F);
                 m.sendRemark(player, "§7§o«Я оставил кое-что на память в ваших вещах...»");
                 return;
@@ -192,7 +197,6 @@ public class MonsieurHorrorEvents {
         }
     }
 
-    // Призрачная тень на краю леса или за окном ночью
     public static void spawnShadowPhantom(MonsieurEntity m, ServerLevel level, Player player) {
         if (m.shadowPos == null) {
             double angle = m.getRandom().nextDouble() * Math.PI * 2;
@@ -200,7 +204,7 @@ public class MonsieurHorrorEvents {
             double sx = player.getX() + Math.cos(angle) * dist;
             double sz = player.getZ() + Math.sin(angle) * dist;
             m.shadowPos = new Vec3(sx, player.getY(), sz);
-            m.shadowTimer = 70; // 3.5 секунды
+            m.shadowTimer = 70;
             level.playSound(null, BlockPos.containing(m.shadowPos), SoundEvents.ENDERMAN_AMBIENT, SoundSource.HOSTILE, 0.4F, 0.5F);
         }
     }
@@ -209,12 +213,10 @@ public class MonsieurHorrorEvents {
         if (m.shadowPos == null) return;
         m.shadowTimer--;
 
-        // Силуэт из тёмного дыма и два горящих красных глаза
         level.sendParticles(ParticleTypes.SQUID_INK, m.shadowPos.x, m.shadowPos.y + 1.1, m.shadowPos.z, 5, 0.18, 0.75, 0.18, 0.01);
         DustParticleOptions redEye = new DustParticleOptions(new Vector3f(0.95F, 0.08F, 0.12F), 1.1F);
         level.sendParticles(redEye, m.shadowPos.x, m.shadowPos.y + 1.85, m.shadowPos.z, 2, 0.12, 0.03, 0.12, 0.0);
 
-        // Если игрок подошёл ближе 7 блоков или время вышло — тень рассыпается в дым
         if (player.position().distanceTo(m.shadowPos) < 7.0 || m.shadowTimer <= 0) {
             level.sendParticles(ParticleTypes.LARGE_SMOKE, m.shadowPos.x, m.shadowPos.y + 1.1, m.shadowPos.z, 14, 0.25, 0.6, 0.25, 0.02);
             m.shadowPos = null;
