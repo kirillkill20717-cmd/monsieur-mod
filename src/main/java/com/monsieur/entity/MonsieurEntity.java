@@ -156,7 +156,7 @@ public class MonsieurEntity extends PathfinderMob {
         if (this.level().isClientSide() || !(this.level() instanceof ServerLevel serverLevel)) return;
 
         MonsieurMemory memory = MonsieurMemory.get(serverLevel);
-        if (this.tickCount == 1) syncFromMemory(memory);
+        if (this.tickCount == 1 || this.tickCount % 20 == 0) syncFromMemory(memory);
 
         int stage = getStage();
         int mood = getMood();
@@ -175,7 +175,7 @@ public class MonsieurEntity extends PathfinderMob {
             return;
         }
 
-        Player nearestPlayer = serverLevel.getNearestPlayer(this, 48.0);
+        Player nearestPlayer = serverLevel.getNearestPlayer(this, 128.0);
         if (nearestPlayer == null || nearestPlayer.isCreative() || nearestPlayer.isSpectator()) return;
 
         double distance = this.distanceTo(nearestPlayer);
