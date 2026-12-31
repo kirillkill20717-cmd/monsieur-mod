@@ -1,5 +1,6 @@
 package com.monsieur.entity;
 
+import com.monsieur.MonsieurAdvancements;
 import com.monsieur.MonsieurFlowers;
 import com.monsieur.MonsieurItems;
 import com.monsieur.MonsieurMemory;
@@ -45,6 +46,9 @@ public class MonsieurInteractions {
                     serverLevel.sendParticles(ParticleTypes.HEART, m.getX(), m.getY() + 2.1, m.getZ(), 5, 0.35, 0.3, 0.35, 0.02);
                     serverLevel.playSound(null, m.blockPosition(), SoundEvents.CAT_PURR, SoundSource.NEUTRAL, 0.9F, 0.65F);
                     m.sendRemark(player, "§d§o«М-м-м... Вы удивительно смелы, раз позволяете себе это.»");
+                    if (player instanceof ServerPlayer sp) {
+                        MonsieurAdvancements.grant(sp, "pet_monsieur");
+                    }
                     return InteractionResult.SUCCESS;
                 } else {
                     m.setAnnoyance(m.getAnnoyance() + 2);
@@ -64,9 +68,9 @@ public class MonsieurInteractions {
                 m.syncFromMemory(memory);
                 m.setMood(m.getStage() >= 8 ? MonsieurEntity.MOOD_IGNORING : MonsieurEntity.MOOD_OFFENDED);
 
-                // Запускаем прятки-догонялки при ударе!
                 m.chaseCooldown = 0;
                 MonsieurHorrorEvents.startHideAndSeek(m, serverLevel, player);
+                MonsieurAdvancements.grant(player, "anger_monsieur");
 
                 if (m.getArchetype() == MonsieurEntity.ARCHETYPE_KILLER && m.getStage() >= 3 && m.getRandom().nextFloat() < 0.65F) {
                     Vec3 side = m.getLookAngle().cross(new Vec3(0, 1, 0)).normalize()
@@ -120,6 +124,9 @@ public class MonsieurInteractions {
                         ? "§b§o«Голубой цветок... Вы знаете, чем тронуть мою память.»"
                         : "§d§o«Весьма любезно с вашей стороны. Я это запомню.»");
                 itemEntity.discard();
+                if (player instanceof ServerPlayer sp) {
+                    MonsieurAdvancements.grant(sp, "gift_flower");
+                }
                 break;
             }
         }
