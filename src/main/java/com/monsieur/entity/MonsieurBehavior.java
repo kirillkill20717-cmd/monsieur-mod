@@ -183,6 +183,21 @@ public class MonsieurBehavior {
     }
 
     public static void handleSpecialTeleports(MonsieurEntity m, ServerLevel level, Player player, double distance, int stage) {
+        // Если игрок ушёл далеко в путешествие (> 32 блоков) или возродился после смерти — Мсье догоняет его телепортом
+        if (stage >= 3 && distance > 32.0 && m.tickCount % 100 == 0) {
+            double angle = player.getYRot() * (Math.PI / 180.0) + Math.PI + (m.getRandom().nextDouble() - 0.5);
+            double offsetDist = 14.0 + m.getRandom().nextDouble() * 5.0;
+            double tx = player.getX() - Math.sin(angle) * offsetDist;
+            double tz = player.getZ() + Math.cos(angle) * offsetDist;
+
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, m.getX(), m.getY() + 1.0, m.getZ(), 16, 0.3, 0.6, 0.3, 0.02);
+            m.teleportTo(tx, player.getY(), tz);
+            level.sendParticles(ParticleTypes.SMOKE, m.getX(), m.getY() + 1.0, m.getZ(), 16, 0.3, 0.6, 0.3, 0.02);
+            m.getNavigation().stop();
+            m.sendRemark(player, "§7§o«Вы думали, расстояние способно нас разлучить?»");
+            return;
+        }
+
         if (stage >= 7 && m.getArchetype() == MonsieurEntity.ARCHETYPE_FRAGILE && m.getTarget() != null && m.distanceTo(m.getTarget()) > 9.0 && m.tickCount % 40 == 0) {
             LivingEntity target = m.getTarget();
             Vec3 behind = target.position().subtract(target.getLookAngle().scale(1.6));
@@ -191,7 +206,7 @@ public class MonsieurBehavior {
         }
         if (stage == 9 && distance > 12.0 && m.tickCount % 80 == 0 && m.getRandom().nextFloat() < 0.45F) {
             Vec3 behind = player.position().subtract(player.getLookAngle().scale(2.2));
-                        m.teleportTo(behind.x, player.getY(), behind.z);
+            m.teleportTo(behind.x, player.getY(), behind.z);
             level.sendParticles(ParticleTypes.SMOKE, m.getX(), m.getY() + 1.0, m.getZ(), 12, 0.25, 0.5, 0.25, 0.02);
             m.sendRemark(player, "§5§o«Куда же вы? Мы ещё не закончили.»");
         }
